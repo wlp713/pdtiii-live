@@ -26,13 +26,13 @@
       lgA: "实际", lgP: "计划", lgGap: "欠产", lgOver: "超产", deptT: "LOSS 责任部门",
       noLoss: "无 LOSS", noIss: "没有未关闭的问题", gapTx: "未填原因", more: "另 {n} 条", moreQ: "{q} 台",
       upd: "更新", stale: "检讨会数据超过 5 分钟没更新，请检查网络或 DM 后台", loading: "正在读取…", fail: "读取失败，30 秒后自动重试",
-      open: "待接单", doing: "处理中", verify: "待确认", over: "超时", min: "分钟", hr: "小时", day0: "天", rate: "达成", hrsFmt: "{h} 点" },
+      open: "待接单", doing: "处理中", verify: "待确认", over: "超时", min: "分钟", hr: "小时", day0: "天", rate: "达成", hrsFmt: "{h} 点", wk: "本周", wkVs: "上周同期", wkLoss: "LOSS 本周 · 上周" },
     th: { title: "DM meeting", back: "บอร์ด", scopeWin: "รอบนี้", scopeAll: "ทั้งกะ", hourly: "ยอดผลิตรายชั่วโมง",
       probs: "ปัญหา", issues: "ปัญหาที่ยกระดับ", day: "กะเช้า", night: "กะดึก", loss: "LOSS", unexp: "ยังไม่ระบุ",
       lgA: "จริง", lgP: "แผน", lgGap: "ขาด", lgOver: "เกิน", deptT: "LOSS ตามหน่วยงาน",
       noLoss: "ไม่มี LOSS", noIss: "ไม่มีปัญหาค้าง", gapTx: "ยังไม่ระบุสาเหตุ", more: "อีก {n} รายการ", moreQ: "{q} เครื่อง",
       upd: "อัปเดต", stale: "ข้อมูลประชุมไม่อัปเดตเกิน 5 นาที กรุณาตรวจสอบเครือข่ายหรือระบบ DM", loading: "กำลังโหลด…", fail: "โหลดไม่สำเร็จ จะลองใหม่ใน 30 วินาที",
-      open: "รอรับงาน", doing: "กำลังแก้ไข", verify: "รอยืนยัน", over: "เกินเวลา", min: "นาที", hr: "ชม.", day0: "วัน", rate: "สำเร็จ", hrsFmt: "{h} น." }
+      open: "รอรับงาน", doing: "กำลังแก้ไข", verify: "รอยืนยัน", over: "เกินเวลา", min: "นาที", hr: "ชม.", day0: "วัน", rate: "สำเร็จ", hrsFmt: "{h} น.", wk: "สัปดาห์นี้", wkVs: "สัปดาห์ก่อน ช่วงเดียวกัน", wkLoss: "LOSS สัปดาห์นี้ · ก่อน" }
   };
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   var st = { lang: ls("mtg_lang") || "th",   /* 2026-11-26 默认泰文（现场看的人多是泰国员工）；点过中文的设备记住选择 */ scope: ls("mtg_scope") || "win", area: areaOfHash() || "PRO2", data: {}, errs: {}, d: null, err: false };
@@ -142,7 +142,7 @@
     el.innerHTML =
       '<header class="mtg-top">' +
         '<button class="mtg-back" id="mtgBack">' + ICON_BACK + '<span data-mk="back"></span></button>' +
-        '<div class="mtg-title"><h1 data-mk="title"></h1><span class="mtg-sub" id="mtgSub"></span></div><div class="mtg-sp"></div>' +
+        '<div class="mtg-title"><h1 data-mk="title"></h1><span class="mtg-wk" id="mtgWk" hidden></span><span class="mtg-sub" id="mtgSub"></span></div><div class="mtg-sp"></div>' +
         '<div class="mtg-seg" id="mtgArea"><button data-v="PRO1">PRO1</button><button data-v="PRO2">PRO2 Final</button><button data-v="PRO2S">PRO2 Shipping</button></div>' +
         '<div class="mtg-seg" id="mtgScope"><button data-v="win" data-mk="scopeWin"></button><button data-v="all" data-mk="scopeAll"></button></div>' +
         '<div class="mtg-seg" id="mtgLang"><button data-v="zh">中文</button><button data-v="th">ไทย</button></div>' +
@@ -157,7 +157,7 @@
           '<span><i style="background:var(--green)"></i><span data-mk="lgOver"></span></span></div></div><div class="ms-wrap" id="mtgStrip"></div></section>' +
         '<section class="mtg-box mtg-dept"><div class="mtg-h"><h2 data-mk="deptT"></h2><span class="sp"></span><span class="tot r" id="mtgDeptTot"></span></div><div class="mtg-items md-list" id="mtgDept"></div></section>' +
         '<div class="mtg-cards" id="mtgCards"></div>' +
-        '<section class="mtg-box mi-box"><div class="mtg-h"><h2 data-mk="issues"></h2><span class="cnt" id="mtgIssCnt"></span></div><div class="mtg-items" id="mtgIss"></div></section>' +
+        '<section class="mtg-box mi-box"><div class="mw" id="mtgWkL"></div><div class="mtg-h"><h2 data-mk="issues"></h2><span class="cnt" id="mtgIssCnt"></span></div><div class="mtg-items" id="mtgIss"></div></section>' +
       '</div>';
     document.body.appendChild(el);
     el.addEventListener("click", function (e) {
@@ -292,6 +292,17 @@
     if (!d) return;
     $("mtgSub").innerHTML = AREAS[st.area].sub + " · " + esc(String(d.date).slice(5).replace("-", "/")) + " " + t(d.shift === "NIGHT" ? "night" : "day") + ' · <b class="n">' + winLabel(scopeH) + "</b>";
     var S = summarize(d, scopeH);
+
+    /* DM 第 148 轮 本周 vs 上周：顶栏 本周达成 ↑↓ 几个点（和上周同一时刻比，悬浮看上周数）；升级问题栏上方 LOSS 最大的 3 个原因 上周 → 本周 */
+    var wk = d.wk || {}, wkEl = $("mtgWk");
+    wkEl.hidden = wk.r == null;
+    wkEl.innerHTML = wk.r == null ? "" : t("wk") + ' <b>' + wk.r + '%</b>' + (wk.pr != null && wk.r !== wk.pr ? '<em class="' + (wk.r > wk.pr ? "g" : "r") + '">' + (wk.r > wk.pr ? "▲" : "▼") + Math.abs(wk.r - wk.pr) + '</em>' : "");
+    wkEl.title = wk.pr != null ? t("wkVs") + " " + wk.pr + "%" : "";
+    var wtop = arr(wk.top);
+    $("mtgWkL").innerHTML = !wtop.length ? "" : '<div class="mtg-h"><h2>' + t("wkLoss") + '</h2></div>' + wtop.map(function (x) {
+      var dn = (x.c || 0) - (x.p || 0);
+      return '<div class="mw-r"><span class="tx">' + esc(nm(x)) + '</span><span class="n">' + n0(x.p) + ' → <b>' + n0(x.c) + '</b></span><span class="ar ' + (dn < 0 ? "g" : dn > 0 ? "r" : "z") + '">' + (dn < 0 ? "▼" : dn > 0 ? "▲" : "–") + '</span></div>';
+    }).join("");
 
     var deptName = function (k) { for (var i = 0; i < S.lines.length; i++) if (S.lines[i].depts[k]) return nm(S.lines[i].depts[k].d); return k; };
     /* 横条右侧：LOSS 责任部门排行（本范围，四条线合计；没填原因的单列一行黄色斜纹） */

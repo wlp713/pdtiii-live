@@ -192,3 +192,17 @@ body.mtg-on #bg-aurora, body.mtg-on #bg-aurora *, body.mtg-on #restoreModsBtn { 
   .mi-box { padding: 10px 12px 8px; } .mi { grid-template-columns: 32px minmax(0, 1fr) auto; padding: 7px 0; } .mi .tx { font-size: 13px; } .mi .mt { font-size: 11px; } .mi .ag { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .mtg-fresh.bad i { animation: none; } }
+/* DM 第 148 轮 本周 vs 上周：顶栏本周达成 + 升级问题栏上方 LOSS 原因对比 */
+.mtg-wk { flex: none; font-size: 14px; color: var(--ink3); white-space: nowrap; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.06); cursor: default; }
+.mtg-wk b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.mtg-wk em { font-style: normal; font-weight: 700; margin-left: 6px; font-size: 13px; }
+.mtg-wk em.g, .mw-r .ar.g { color: var(--green); } .mtg-wk em.r, .mw-r .ar.r { color: var(--red); } .mw-r .ar.z { color: var(--ink4); }
+.mw { flex: none; }
+.mw:not(:empty) { padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--hair); }
+.mw > .mtg-h { margin-bottom: 2px; }
+.mw-r { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; gap: 0 10px; align-items: center; padding: 5px 0; }
+.mw-r .tx { font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-r .n { font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mw-r .n b { color: var(--ink); font-size: 15px; }
+.mw-r .ar { font-size: 12px; text-align: center; }
+@media (max-width: 1500px) { .mtg-wk { font-size: 12px; padding: 1px 8px; } .mw-r { padding: 3px 0; } .mw-r .tx { font-size: 12px; } .mw-r .n { font-size: 12px; } .mw-r .n b { font-size: 13px; } }
