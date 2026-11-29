@@ -300,8 +300,8 @@
     wkEl.title = wk.pr != null ? t("wkVs") + " " + wk.pr + "%" : "";
     var wtop = arr(wk.top);
     $("mtgWkL").innerHTML = !wtop.length ? "" : '<div class="mtg-h"><h2>' + t("wkLoss") + '</h2></div>' + wtop.map(function (x) {
-      var dn = (x.c || 0) - (x.p || 0);
-      return '<div class="mw-r"><span class="tx">' + esc(nm(x)) + '</span><span class="n">' + n0(x.p) + ' → <b>' + n0(x.c) + '</b></span><span class="ar ' + (dn < 0 ? "g" : dn > 0 ? "r" : "z") + '">' + (dn < 0 ? "▼" : dn > 0 ? "▲" : "–") + '</span></div>';
+      var dn = (x.c || 0) - (x.p || 0), hasP = x.p != null;   // DM 第 150 轮：上周数据太少时后台不给 p，只写本周数
+      return '<div class="mw-r"><span class="tx">' + esc(nm(x)) + '</span><span class="n">' + (hasP ? n0(x.p) + ' → ' : "") + '<b>' + n0(x.c) + '</b></span><span class="ar ' + (!hasP ? "z" : dn < 0 ? "g" : dn > 0 ? "r" : "z") + '">' + (!hasP ? "" : dn < 0 ? "▼" : dn > 0 ? "▲" : "–") + '</span></div>';
     }).join("");
 
     var deptName = function (k) { for (var i = 0; i < S.lines.length; i++) if (S.lines[i].depts[k]) return nm(S.lines[i].depts[k].d); return k; };
