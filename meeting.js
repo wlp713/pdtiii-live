@@ -73,14 +73,14 @@
   function summarize(d, scopeH) {
     var inS = function (h) { return scopeH.indexOf(h) >= 0; };
     var lines = arr(d.lines).map(function (ln) {
-      var s = { key: ln.key, name: ln.name, p: 0, a: 0, l: 0, gap: 0, gapH: [], depts: {}, groups: [], rate: ln.rate, best: ln.best || 0 };   // rate / best：整班（DM 第 146 轮）
+      var s = { key: ln.key, name: ln.name, p: 0, a: 0, l: 0, gap: 0, gapH: [], depts: {}, groups: [], rate: ln.rate, best: ln.best || 0, pf: ln.pf || 0 };   // rate / best：整班（DM 第 146 轮）
       arr(ln.h).forEach(function (h) {
         if (!inS(h.hour)) return;
         s.p += h.p || 0; s.a += h.a || 0;
         if (h.st !== "done") return;
         s.l += h.l || 0;
         var g = Math.round((h.l || 0) - (h.q || 0));
-        if (g > 0) { s.gap += g; s.gapH.push(h.hour); }
+        if (g > 0 && !h.f) { s.gap += g; s.gapH.push(h.hour); }   // DM 第 147 轮：≥98% 过关的小时不算「未说明」
       });
       return s;
     });
@@ -223,7 +223,7 @@
         if (!dmOn) { s = segAt(c.i); if (s && c.t0 > cmp) s = null; }
         else {
           var h = dmH[c.hr] || {};
-          if (h.st === "done") s = { actual: h.a, plan: h.p, f: h.f, fb: h.fb, k: l.name + "|" + c.hr + "|" + h.f };
+          if (h.st === "done") s = { actual: h.a, plan: h.p, f: h.f, fb: h.fb, pf: h.pf, k: l.name + "|" + c.hr + "|" + h.f };
           else if (h.st === "cur") s = liveS && liveHr === c.hr ? liveS : (h.a != null || h.p != null ? { actual: h.a, plan: h.p, live: true } : null);
           else s = null;
         }
@@ -236,7 +236,9 @@
         var cls = "ms-c" + (s.live ? " cur" : "") + (st.scope === "win" && !s.live && !inWin(c.t0) ? " out" : "");
         /* 一格一根粗条：底轨 = 计划（条尾写计划数），蓝 = 实际（条里写实际数），红斜纹 = 欠产，绿边 = 超产；上 = 差异 */
         /* DM 第 146 轮 小火苗：这一小时 ≥98% 过关 = 🔥×连胜数，≥105% 爆燃（金色大火苗）；刚亮起的闪一下（首次打开不闪） */
-        var fire = s.f ? '<span class="ms-fire' + (s.fb ? " big" : "") + (fireSeen && !fireSeen[s.k] ? " pop" : "") + '">' + FLAME + '<b>×' + s.f + '</b></span>' : "";
+        /* DM 第 147 轮：连胜满 4 的倍数 = PERFECT（金底标签，×8 显示 PERFECT×2） */
+        var fire = !s.f ? "" : '<span class="ms-fire' + (s.pf ? " pf" : s.fb ? " big" : "") + (fireSeen && !fireSeen[s.k] ? " pop" : "") + '">' + FLAME +
+          (s.pf ? '<b>PERFECT' + (s.f > 4 ? "×" + Math.floor(s.f / 4) : "") + '</b>' : '<b>×' + s.f + '</b>') + '</span>';
         if (s.f) fireNow[s.k] = 1;
         html += '<div class="' + cls + '"><div class="ms-top"><span class="ms-d ' + (dif < 0 ? "r" : dif > 0 ? "g" : "z") + '">' + (dif > 0 ? "+" : dif < 0 ? "−" : "") + n0(Math.abs(dif)) + '</span>' + fire + '</div>' +
           '<div class="ms-b' + (p > 0 && a > p ? " over" : "") + (a < p ? " short" : "") + '"><i style="width:' + w.toFixed(1) + '%"></i><span class="a">' + n0(a) + '</span><span class="p">' + n0(p) + '</span></div></div>';
@@ -258,7 +260,7 @@
     }
     /* DM 第 146 轮：整班（已结束的小时）≥98% 奖杯、≥105% 大金杯；本班最高连胜 🔥×N */
     var cup = s.rate >= 1.05 ? '<span class="mc-cup big">' + CUP + '</span>' : s.rate >= 0.98 ? '<span class="mc-cup">' + CUP + '</span>' : "";
-    var best = s.best ? '<span class="mc-best">' + FLAME + '<b>×' + s.best + '</b></span>' : "";
+    var best = (s.pf ? '<span class="mc-pf">PERFECT' + (s.pf > 1 ? "×" + s.pf : "") + '</span>' : "") + (s.best ? '<span class="mc-best">' + FLAME + '<b>×' + s.best + '</b></span>' : "");
     var head = '<div class="mc-hd"><span class="mc-nm">' + esc(short(s.name)) + cup + best + '</span><span class="mc-ls' + (s.l > 0 ? "" : " z") + '"><b>' + neg(s.l) + '</b><span>' + t("loss") + '</span></span>' +
       '<span class="mc-rt">' + t("rate") + ' <b style="color:' + rc + '">' + (rate == null ? "—" : rate + "%") + '</b> · <span class="n">' + n0(s.a) + ' / ' + n0(s.p) + '</span></span></div>' +
       '<div class="mc-bar">' + segs + '</div>';
