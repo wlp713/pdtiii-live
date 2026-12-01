@@ -206,3 +206,18 @@ body.mtg-on #bg-aurora, body.mtg-on #bg-aurora *, body.mtg-on #restoreModsBtn { 
 .mw-r .n b { color: var(--ink); font-size: 15px; }
 .mw-r .ar { font-size: 12px; text-align: center; }
 @media (max-width: 1500px) { .mtg-wk { font-size: 12px; padding: 1px 8px; } .mw-r { padding: 3px 0; } .mw-r .tx { font-size: 12px; } .mw-r .n { font-size: 12px; } .mw-r .n b { font-size: 13px; } }
+
+/* DM 第 157 轮 右下角 NG：一线一块，头行 = 线名 · 不良率 · NG 数；下面类型块（块内不换行，块之间才换行） */
+.mn { padding: calc(10px * var(--k, 1)) 0; border-top: 1px solid var(--hair); flex: none; }
+.mn:first-child { border-top: 0; }
+.mn-h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 10px; }
+.mn-h .nm { font-size: calc(17px * var(--k, 1)); font-weight: 700; white-space: nowrap; }
+.mn-h .rt { font-size: calc(13px * var(--k, 1)); color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.mn-h .rt b { color: var(--ink2); font-family: var(--num); font-weight: 600; }
+.mn-h .q { font-family: var(--num); font-size: calc(26px * var(--k, 1)); font-weight: 700; line-height: 1; color: var(--red); white-space: nowrap; }
+.mn-t { display: flex; flex-wrap: wrap; gap: calc(6px * var(--k, 1)); margin-top: calc(7px * var(--k, 1)); }
+.mn-t span { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; padding: calc(3px * var(--k, 1)) 9px; border-radius: 7px; background: rgba(255, 90, 79, .10); font-size: calc(14px * var(--k, 1)); white-space: nowrap; }
+.mn-t span em { font-style: normal; color: var(--ink); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mn-t span b { font-family: var(--num); font-weight: 700; color: var(--red); }
+.mn-t span.mo { background: rgba(255, 255, 255, .05); } .mn-t span.mo em { color: var(--ink3); }
+@media (max-width: 1500px) { .mn { padding: 6px 0; } .mn-h .nm { font-size: 14px; } .mn-h .q { font-size: 20px; } .mn-h .rt { font-size: 11px; } .mn-t { gap: 4px; margin-top: 5px; } .mn-t span { font-size: 12px; padding: 2px 7px; } }
