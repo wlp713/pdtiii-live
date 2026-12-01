@@ -4,7 +4,7 @@
    ① 看板「未达成原因」模块改读这份数据（renderProblems 开头调 mtgPanel）
    ② 模块右上角 ⛶ → 完整页面 #meeting（不是弹窗；刷新后仍停在本页，返回回看板）
    ③ 会议大屏：一屏放下、不滚动。顶部横条 = 每小时产出（看板 segsOf 同一份分段数据，时间从左到右，进行中时段发光）；
-      下方 = 四条线问题卡一字排开到底（每条只写问题点，左框 = LOSS + 部门；同一问题合并，放不下先缩字到 80%，再折叠成「另 N 条 · X 台」，没填原因的 LOSS 合成一行压卡底）+ 升级问题窄栏。 */
+      下方 = 四条线问题卡一字排开到底（每条只写问题点，左框 = LOSS + 部门；同一问题合并，放不下先缩字到 80%，再折叠成「另 N 条 · X 台」，没填原因的 LOSS 合成一行压卡底）+ 右下角 NG 窄栏（第 157 轮起，原升级问题）。 */
 (function () {
   "use strict";
   var DB = "https://dm111-e8a7d-default-rtdb.firebaseio.com/dm_meeting/";
@@ -24,13 +24,13 @@
     zh: { title: "DM meeting", back: "看板", scopeWin: "本次检讨", scopeAll: "全班", hourly: "每小时产出",
       probs: "问题点", issues: "升级问题", day: "白班", night: "夜班", loss: "LOSS", unexp: "未说明",
       lgA: "实际", lgP: "计划", lgGap: "欠产", lgOver: "超产", deptT: "LOSS 责任部门",
-      noLoss: "无 LOSS", noIss: "没有未关闭的问题", gapTx: "未填原因", more: "另 {n} 条", moreQ: "{q} 台",
+      noLoss: "无 LOSS", noIss: "没有未关闭的问题", ngT: "NG", noNg: "本班没有 NG", ngRate: "不良率", moreNg: "另 {n} 类", gapTx: "未填原因", more: "另 {n} 条", moreQ: "{q} 台",
       upd: "更新", stale: "检讨会数据超过 5 分钟没更新，请检查网络或 DM 后台", loading: "正在读取…", fail: "读取失败，30 秒后自动重试",
       open: "待接单", doing: "处理中", verify: "待确认", over: "超时", min: "分钟", hr: "小时", day0: "天", rate: "达成", hrsFmt: "{h} 点", wk: "本周", wkVs: "上周同期", wkLoss: "LOSS 本周 · 上周" },
     th: { title: "DM meeting", back: "บอร์ด", scopeWin: "รอบนี้", scopeAll: "ทั้งกะ", hourly: "ยอดผลิตรายชั่วโมง",
       probs: "ปัญหา", issues: "ปัญหาที่ยกระดับ", day: "กะเช้า", night: "กะดึก", loss: "LOSS", unexp: "ยังไม่ระบุ",
       lgA: "จริง", lgP: "แผน", lgGap: "ขาด", lgOver: "เกิน", deptT: "LOSS ตามหน่วยงาน",
-      noLoss: "ไม่มี LOSS", noIss: "ไม่มีปัญหาค้าง", gapTx: "ยังไม่ระบุสาเหตุ", more: "อีก {n} รายการ", moreQ: "{q} เครื่อง",
+      noLoss: "ไม่มี LOSS", noIss: "ไม่มีปัญหาค้าง", ngT: "NG", noNg: "กะนี้ไม่มี NG", ngRate: "อัตราเสีย", moreNg: "อีก {n} ประเภท", gapTx: "ยังไม่ระบุสาเหตุ", more: "อีก {n} รายการ", moreQ: "{q} เครื่อง",
       upd: "อัปเดต", stale: "ข้อมูลประชุมไม่อัปเดตเกิน 5 นาที กรุณาตรวจสอบเครือข่ายหรือระบบ DM", loading: "กำลังโหลด…", fail: "โหลดไม่สำเร็จ จะลองใหม่ใน 30 วินาที",
       open: "รอรับงาน", doing: "กำลังแก้ไข", verify: "รอยืนยัน", over: "เกินเวลา", min: "นาที", hr: "ชม.", day0: "วัน", rate: "สำเร็จ", hrsFmt: "{h} น.", wk: "สัปดาห์นี้", wkVs: "สัปดาห์ก่อน ช่วงเดียวกัน", wkLoss: "LOSS สัปดาห์นี้ · ก่อน" }
   };
@@ -157,7 +157,7 @@
           '<span><i style="background:var(--green)"></i><span data-mk="lgOver"></span></span></div></div><div class="ms-wrap" id="mtgStrip"></div></section>' +
         '<section class="mtg-box mtg-dept"><div class="mtg-h"><h2 data-mk="deptT"></h2><span class="sp"></span><span class="tot r" id="mtgDeptTot"></span></div><div class="mtg-items md-list" id="mtgDept"></div></section>' +
         '<div class="mtg-cards" id="mtgCards"></div>' +
-        '<section class="mtg-box mi-box"><div class="mw" id="mtgWkL"></div><div class="mtg-h"><h2 data-mk="issues"></h2><span class="cnt" id="mtgIssCnt"></span></div><div class="mtg-items" id="mtgIss"></div></section>' +
+        '<section class="mtg-box mi-box"><div class="mw" id="mtgWkL"></div><div class="mtg-h"><h2 data-mk="ngT"></h2><span class="sp"></span><span class="tot r" id="mtgNgTot"></span></div><div class="mtg-items mn-list" id="mtgNg"></div></section>' +
       '</div>';
     document.body.appendChild(el);
     el.addEventListener("click", function (e) {
@@ -327,19 +327,20 @@
       if (box) fitList(box, s.groups.map(function (g) { return probRow(g, S); }), function (h) { return moreTxt(h, true); });
     });
 
-    /* 升级问题：本车间未关闭异常单（后台已按 升级级别 → 超时 → 新 排好），一条两行 */
-    var lineName = {}; S.lines.forEach(function (s) { lineName[s.key] = short(s.name); });
-    var iss = arr(d.issues);
-    $("mtgIssCnt").textContent = iss.length || "";
-    var box = $("mtgIss");
-    if (!iss.length) box.innerHTML = '<div class="mtg-empty">' + ICON_OK + t("noIss") + '</div>';
-    else fitList(box, iss.map(function (i) {
-      var age = Math.max(0, Date.now() - (i.at || 0)), isNew = age < 15 * 60000;
-      var ago = age < 3600000 ? Math.max(1, Math.round(age / 60000)) + t("min") : age < 48 * 3600000 ? Math.round(age / 3600000) + t("hr") : Math.floor(age / 86400000) + t("day0");
-      var tag = i.line ? lineName[i.line] : (i.lineName || AREAS[st.area].area || st.area);
-      return { html: '<div class="mi' + (isNew ? " new" : "") + '"><span class="lv' + (i.esc ? " on" : "") + '">' + (i.esc ? "L" + i.esc : "—") + '</span>' +
-        '<span class="tx">' + esc(i.title || i.note || nm(i.t)) + '</span><span class="ag' + (i.over ? " o" : "") + '">' + ago + '</span>' +
-        '<span class="mt"><b>' + esc(tag) + '</b><span class="s-' + esc(i.status) + '">' + t(i.status) + '</span>' + (i.over ? '<span class="o">' + t("over") + '</span>' : "") + '<span>' + esc(nm(i.d)) + '</span></span></div>' };
+    /* DM 第 157 轮 右下角改成 NG（原来是升级问题）：按线（固定线序）本班 NG 数 + 不良率 + 各类型数量；没有 NG 的线隐藏。
+       类型一个一块、块内不换行，最多 4 类，其余合成「另 N 类」；放不下照常先缩字再折叠 */
+    var ngBy = {}; arr(d.ng).forEach(function (x) { ngBy[x.line] = x; });
+    var ngs = S.lines.map(function (s) { return ngBy[s.key] ? { s: s, x: ngBy[s.key] } : null; }).filter(Boolean);
+    var ngTot = ngs.reduce(function (a, r) { return a + (r.x.q || 0); }, 0);
+    $("mtgNgTot").innerHTML = ngTot ? "<b>" + n0(ngTot) + "</b>" : "";
+    var nbox = $("mtgNg");
+    if (!ngs.length) nbox.innerHTML = '<div class="mtg-empty">' + ICON_OK + t("noNg") + '</div>';
+    else fitList(nbox, ngs.map(function (r) {
+      var its = arr(r.x.items), top = its.slice(0, 4), rest = its.slice(4);
+      return { q: r.x.q, html: '<div class="mn"><div class="mn-h"><span class="nm">' + esc(short(r.s.name)) + '</span>' +
+        (r.x.rate != null ? '<span class="rt">' + t("ngRate") + ' <b>' + r.x.rate + '%</b></span>' : '<span></span>') + '<b class="q">' + n0(r.x.q) + '</b></div>' +
+        '<div class="mn-t">' + top.map(function (i) { return '<span><em>' + esc(nm(i) || i.zh) + '</em><b>' + n0(i.q) + '</b></span>'; }).join("") +
+        (rest.length ? '<span class="mo"><em>' + t("moreNg").replace("{n}", rest.length) + '</em><b>' + n0(rest.reduce(function (a, i) { return a + (i.q || 0); }, 0)) + '</b></span>' : "") + '</div></div>' };
     }), function (h) { return moreTxt(h, false); });
     document.documentElement.lang = st.lang === "th" ? "th" : document.documentElement.lang;
   }
