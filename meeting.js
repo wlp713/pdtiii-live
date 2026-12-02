@@ -24,6 +24,9 @@
     PRO4F: { sub: "PRO4 FRAME", area: "PRO4", lines: ["Frame No.1", "Frame No.2", "Frame No.3", "Frame No.4", "Frame No.5"] },
     PRO5: { sub: "PRO5 HONING", lines: ["Frame Honing FL", "Piston honing FL", "Cylinder Honing"] }
   };
+  /* DM 第 171 轮 顶栏两级：先选车间，有小类的（PRO2 / PRO4）旁边再出小类按钮，和看板主页一样 */
+  var GROUPS = [["PRO1", ["PRO1"]], ["PRO2", ["PRO2", "PRO2S"]], ["PRO3", ["PRO3"]], ["PRO4", ["PRO4C", "PRO4F"]], ["PRO5", ["PRO5"]]];
+  var SUBL = { PRO2: "Final", PRO2S: "Shipping", PRO4C: "C-Shaft", PRO4F: "Frame" };
   function lk(n) { return normName(String(n || "").replace(/c-?shft/gi, "cshaft")); }   // 看板里有错拼 C-Shft Pin B
   function areaOfHash() { var m = /^#meeting(?:\/(\w+))?$/.exec(location.hash); return m ? (AREAS[(m[1] || "").toUpperCase()] ? m[1].toUpperCase() : "PRO2") : null; }
   var T = {
@@ -149,7 +152,8 @@
       '<header class="mtg-top">' +
         '<button class="mtg-back" id="mtgBack">' + ICON_BACK + '<span data-mk="back"></span></button>' +
         '<div class="mtg-title"><h1 data-mk="title"></h1><span class="mtg-wk" id="mtgWk" hidden></span><span class="mtg-sub" id="mtgSub"></span></div><div class="mtg-sp"></div>' +
-        '<div class="mtg-seg" id="mtgArea"><button data-v="PRO1">PRO1</button><button data-v="PRO2">PRO2 Final</button><button data-v="PRO2S">PRO2 Shipping</button><button data-v="PRO3">PRO3</button><button data-v="PRO4C">PRO4 C-Shaft</button><button data-v="PRO4F">PRO4 Frame</button><button data-v="PRO5">PRO5</button></div>' +
+        '<div class="mtg-seg" id="mtgArea">' + GROUPS.map(function (g) { return '<button data-v="' + g[1][0] + '">' + g[0] + '</button>'; }).join("") + '</div>' +
+        '<div class="mtg-seg mtg-seg2" id="mtgArea2" hidden></div>' +
         '<div class="mtg-seg" id="mtgScope"><button data-v="win" data-mk="scopeWin"></button><button data-v="all" data-mk="scopeAll"></button></div>' +
         '<div class="mtg-seg" id="mtgLang"><button data-v="zh">中文</button><button data-v="th">ไทย</button></div>' +
         '<span class="mtg-fresh" id="mtgFresh"><i></i><span></span></span><span class="mtg-clock" id="mtgClock"></span>' +
@@ -170,7 +174,7 @@
       var b = e.target.closest("button"); if (!b) return;
       if (b.id === "mtgBack") return closeMeeting();
       var p = b.parentNode && b.parentNode.id;
-      if (p === "mtgArea") { location.hash = b.dataset.v === "PRO2" ? "meeting" : "meeting/" + b.dataset.v; return; }
+      if (p === "mtgArea" || p === "mtgArea2") { location.hash = b.dataset.v === "PRO2" ? "meeting" : "meeting/" + b.dataset.v; return; }
       if (p === "mtgLang") { st.lang = b.dataset.v; ls("mtg_lang", st.lang); }
       else if (p === "mtgScope") { st.scope = b.dataset.v; ls("mtg_scope", st.scope); }
       else return;
@@ -287,7 +291,10 @@
     document.querySelectorAll("#mtg [data-mk]").forEach(function (el) { el.textContent = t(el.getAttribute("data-mk")); });
     document.querySelectorAll("#mtgLang button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === st.lang); });
     document.querySelectorAll("#mtgScope button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === st.scope); });
-    document.querySelectorAll("#mtgArea button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === st.area); });
+    var grp = GROUPS.filter(function (g) { return g[1].indexOf(st.area) >= 0; })[0] || GROUPS[1];
+    document.querySelectorAll("#mtgArea button").forEach(function (b) { b.classList.toggle("on", grp[1][0] === b.dataset.v); });
+    var a2 = $("mtgArea2"); a2.hidden = grp[1].length < 2;
+    a2.innerHTML = grp[1].length < 2 ? "" : grp[1].map(function (v) { return '<button data-v="' + v + '"' + (v === st.area ? ' class="on"' : "") + ">" + SUBL[v] + "</button>"; }).join("");
     var d = st.d, stale = d && Date.now() - d.at > STALE;
     $("mtgFresh").classList.toggle("bad", !!(stale || st.err));
     $("mtgFresh").lastChild.textContent = d ? t("upd") + " " + hhmm(d.at) : t(st.err ? "fail" : "loading");
