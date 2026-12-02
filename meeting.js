@@ -1,6 +1,6 @@
 /* 两小时检讨会（2026-11-19 v3）
    数据：DM 后台每分钟算好写到同一个实时库 /dm_meeting/<车间>（作业长手机填的 LOSS 问题点、本车间未关闭异常单、逐小时 LOSS），30 秒读一次。
-   车间：#meeting = PRO2 Final A–D；#meeting/PRO1 = PRO1 电机 5 条线（2026-11-23 加）；#meeting/PRO2S = PRO2 Shipping line（看板 Inspection A–D，2026-11-26 加）；顶栏可切换。看板「未达成原因」模块仍读 PRO2。
+   车间：#meeting = PRO2 Final A–D；#meeting/PRO1 = PRO1 电机 5 条线（2026-11-23 加）；#meeting/PRO2S = PRO2 Shipping line（看板 Inspection A–D，2026-11-26 加）；#meeting/PRO3 · PRO4C · PRO4F · PRO5（DM 第 166 轮）；顶栏可切换。看板「未达成原因」模块仍读 PRO2。
    ① 看板「未达成原因」模块改读这份数据（renderProblems 开头调 mtgPanel）
    ② 模块右上角 ⛶ → 完整页面 #meeting（不是弹窗；刷新后仍停在本页，返回回看板）
    ③ 会议大屏：一屏放下、不滚动。顶部横条 = 每小时产出（看板 segsOf 同一份分段数据，时间从左到右，进行中时段发光）；
@@ -17,8 +17,14 @@
   var AREAS = {
     PRO2: { sub: "PRO2 FINAL A–D", lines: ["Final A line", "Final B Line", "Final C line", "Final D line"] },
     PRO1: { sub: "PRO1 MOTOR", lines: ["Motor FL CL", "Motor WL", "Motor H-Series", "Motor F-Series", "Motor S-Series"] },
-    PRO2S: { sub: "PRO2 SHIPPING A–D", area: "PRO2", lines: ["Inspection A", "Inspection B", "Inspection C", "Inspection D"] }
+    PRO2S: { sub: "PRO2 SHIPPING A–D", area: "PRO2", lines: ["Inspection A", "Inspection B", "Inspection C", "Inspection D"] },
+    /* DM 第 166 轮：其他车间，按看板小类分屏（PRO4 Machining 先不做）；线名要和 DM hourly.mjs MEET_SCREENS 一致 */
+    PRO3: { sub: "PRO3 WELDING A–D", lines: ["Welding A line", "Welding B line", "Welding C line", "Welding D line"] },
+    PRO4C: { sub: "PRO4 C-SHAFT", area: "PRO4", lines: ["C-Shaft Body A", "C-Shaft Body B", "C-Shaft Body C", "C-Shaft Pin A", "C-Shaft Pin B", "C-Shaft Pin C"] },
+    PRO4F: { sub: "PRO4 FRAME", area: "PRO4", lines: ["Frame No.1", "Frame No.2", "Frame No.3", "Frame No.4", "Frame No.5"] },
+    PRO5: { sub: "PRO5 HONING", lines: ["Frame Honing FL", "Piston honing FL", "Cylinder Honing"] }
   };
+  function lk(n) { return normName(String(n || "").replace(/c-?shft/gi, "cshaft")); }   // 看板里有错拼 C-Shft Pin B
   function areaOfHash() { var m = /^#meeting(?:\/(\w+))?$/.exec(location.hash); return m ? (AREAS[(m[1] || "").toUpperCase()] ? m[1].toUpperCase() : "PRO2") : null; }
   var T = {
     zh: { title: "DM meeting", back: "看板", scopeWin: "本次检讨", scopeAll: "全班", hourly: "每小时产出",
@@ -44,7 +50,7 @@
   function n0(x) { return Math.round(Number(x) || 0).toLocaleString("en-US"); }
   function neg(x) { return Math.round(Number(x) || 0) > 0 ? "−" + n0(x) : n0(x); }   // 损失台数一律写成负数
   function nm(o, lg) { return o ? (o[lg || st.lang] || o.zh || "") : ""; }
-  function short(name) { return String(name || "").replace(/\s*line$/i, "").replace(/^motor\s+/i, "").toUpperCase(); }
+  function short(name) { return String(name || "").replace(/\s*line$/i, "").replace(/^(motor|c-?sha?ft)\s+/i, "").toUpperCase(); }
   function arr(x) { return Array.isArray(x) ? x.filter(function (v) { return v != null; }) : x && typeof x === "object" ? Object.keys(x).map(function (k) { return x[k]; }) : []; }
   function bkk(ts) { return new Date(ts + 7 * 3600000); }   // 工厂时间 UTC+7，与电脑时区无关
   function hhmm(ts) { var d = bkk(ts); return ("0" + d.getUTCHours()).slice(-2) + ":" + ("0" + d.getUTCMinutes()).slice(-2); }
@@ -143,7 +149,7 @@
       '<header class="mtg-top">' +
         '<button class="mtg-back" id="mtgBack">' + ICON_BACK + '<span data-mk="back"></span></button>' +
         '<div class="mtg-title"><h1 data-mk="title"></h1><span class="mtg-wk" id="mtgWk" hidden></span><span class="mtg-sub" id="mtgSub"></span></div><div class="mtg-sp"></div>' +
-        '<div class="mtg-seg" id="mtgArea"><button data-v="PRO1">PRO1</button><button data-v="PRO2">PRO2 Final</button><button data-v="PRO2S">PRO2 Shipping</button></div>' +
+        '<div class="mtg-seg" id="mtgArea"><button data-v="PRO1">PRO1</button><button data-v="PRO2">PRO2 Final</button><button data-v="PRO2S">PRO2 Shipping</button><button data-v="PRO3">PRO3</button><button data-v="PRO4C">PRO4 C-Shaft</button><button data-v="PRO4F">PRO4 Frame</button><button data-v="PRO5">PRO5</button></div>' +
         '<div class="mtg-seg" id="mtgScope"><button data-v="win" data-mk="scopeWin"></button><button data-v="all" data-mk="scopeAll"></button></div>' +
         '<div class="mtg-seg" id="mtgLang"><button data-v="zh">中文</button><button data-v="th">ไทย</button></div>' +
         '<span class="mtg-fresh" id="mtgFresh"><i></i><span></span></span><span class="mtg-clock" id="mtgClock"></span>' +
@@ -185,8 +191,8 @@
   /* ---------- 顶部横条：看板小时分段（segsOf，和看板主页同一份数，进行中时段实时） ---------- */
   function finalLines() {
     try {
-      var names = AREAS[st.area].lines, keys = names.map(normName);
-      return keys.map(function (k, i) { return state.lines.filter(function (l) { return normName(l.name) === k; })[0] || makeMissingLine(names[i]); });
+      var names = AREAS[st.area].lines, keys = names.map(lk);
+      return keys.map(function (k, i) { return state.lines.filter(function (l) { return lk(l.name) === k; })[0] || makeMissingLine(names[i]); });
     } catch (e) { return []; }
   }
   function renderStrip(scopeH) {
@@ -203,7 +209,7 @@
        正在进行的小时用看板实时段。DM 数据没到 / 交班时班次对不上 → 仍按看板时段画（原逻辑） */
     var dmOn = !!(st.d && st.d.shift === (night ? "NIGHT" : "DAY") && arr(st.d.hours).length);
     var dmBy = {}, hrSt = {};
-    if (dmOn) arr(st.d.lines).forEach(function (ln) { var m = {}; arr(ln.h).forEach(function (h) { m[h.hour] = h; hrSt[h.hour] = h.st; }); dmBy[normName(ln.name)] = m; });
+    if (dmOn) arr(st.d.lines).forEach(function (ln) { var m = {}; arr(ln.h).forEach(function (h) { m[h.hour] = h; hrSt[h.hour] = h.st; }); dmBy[lk(ln.name)] = m; });
     var cols = dmOn ? arr(st.d.hours).map(function (hr) { return { t0: hr * 60, hr: hr, cur: hrSt[hr] === "cur", past: hrSt[hr] === "done" }; })
       : table.map(function (sg, i) { return { t0: sg[0], i: i, cur: sg[0] <= cmp && cmp < sg[1], past: sg[0] < cmp }; });
     var head = '<span></span>' + cols.map(function (c) {
@@ -216,7 +222,7 @@
       var segAt = function (i) { return byLab[i + 1] || (i === 0 ? byLab.base : null); };
       var liveS = null, liveHr = null;   // 看板正在走的段，及它属于哪个整点
       table.forEach(function (sg, i) { var s = segAt(i); if (s && s.live && sg[0] <= cmp) { liveS = s; liveHr = Math.floor(sg[0] / 60) % 24; } });
-      var dmH = dmBy[normName(l.name)] || {};
+      var dmH = dmBy[lk(l.name)] || {};
       html += '<span class="ms-ln">' + esc(short(l.name)) + '</span>';
       cols.forEach(function (c) {
         var s;
