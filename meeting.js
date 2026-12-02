@@ -257,6 +257,20 @@
     });
     fireSeen = fireNow;
     box.innerHTML = '<div class="ms-grid' + (rowsHtml.length > 4 ? " dense" : "") + '" style="grid-template-columns:var(--lbl) repeat(' + cols.length + ',minmax(0,1fr));grid-template-rows:auto repeat(' + Math.max(1, rowsHtml.length) + ',minmax(0,1fr))">' + head + rowsHtml.join("") + '</div>';
+    fitStrip(box);
+  }
+  /* DM 第 173 轮 横条自适应：线多（PRO4 C-Shaft 6 条）时每行变矮，差异数字会压到上一行的条上。
+     先按原尺寸画，量每行可用高度 ÷ 格子需要的高度，得到缩放 --k（最小 0.55），数字和条一起缩 */
+  function fitStrip(box) {
+    var g = box.firstChild; if (!g) return;
+    g.style.removeProperty("--k");
+    var cells = g.querySelectorAll(".ms-c:not(.todo):not(.idle)"); if (!cells.length) return;
+    var need = 0; cells.forEach(function (c) { need = Math.max(need, c.scrollHeight); });
+    var have = Infinity; cells.forEach(function (c) { have = Math.min(have, c.clientHeight); });
+    if (need <= have + 1) return;
+    var over = function () { for (var i = 0; i < cells.length; i++) if (cells[i].scrollHeight > cells[i].clientHeight + 1) return true; return false; };
+    for (var k = Math.min(0.98, Math.floor(have / need * 100) / 100); k > 0.55; k -= 0.04) { g.style.setProperty("--k", k.toFixed(2)); if (!over()) return; }
+    g.style.setProperty("--k", "0.55");
   }
 
   /* ---------- 问题卡 ---------- */
