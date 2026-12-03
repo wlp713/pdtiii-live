@@ -1,6 +1,6 @@
 /* 两小时检讨会（2026-11-19 v3）
    数据：DM 后台每分钟算好写到同一个实时库 /dm_meeting/<车间>（作业长手机填的 LOSS 问题点、本车间未关闭异常单、逐小时 LOSS），30 秒读一次。
-   车间：#meeting = PRO2 Final A–D；#meeting/PRO1 = PRO1 电机 5 条线（2026-11-23 加）；#meeting/PRO2S = PRO2 Shipping line（看板 Inspection A–D，2026-11-26 加）；#meeting/PRO3 · PRO4C · PRO4F · PRO5（DM 第 167 轮）；顶栏可切换。看板「未达成原因」模块仍读 PRO2。
+   车间：#meeting = PRO2 Final A–D；#meeting/PRO1 = PRO1 电机 5 条线（2026-11-23 加）；#meeting/PRO2S = PRO2 Shipping line（看板 Inspection A–D，2026-11-26 加）；#meeting/PRO3 · PRO4C · PRO4F · PRO4M · PRO5（DM 第 167、183 轮）；顶栏可切换。看板「未达成原因」模块仍读 PRO2。
    ① 看板「未达成原因」模块改读这份数据（renderProblems 开头调 mtgPanel）
    ② 模块右上角 ⛶ → 完整页面 #meeting（不是弹窗；刷新后仍停在本页，返回回看板）
    ③ 会议大屏：一屏放下、不滚动。顶部横条 = 每小时产出（看板 segsOf 同一份分段数据，时间从左到右，进行中时段发光）；
@@ -18,15 +18,16 @@
     PRO2: { sub: "PRO2 FINAL A–D", lines: ["Final A line", "Final B Line", "Final C line", "Final D line"] },
     PRO1: { sub: "PRO1 MOTOR", lines: ["Motor FL CL", "Motor WL", "Motor H-Series", "Motor F-Series", "Motor S-Series"] },
     PRO2S: { sub: "PRO2 SHIPPING A–D", area: "PRO2", lines: ["Inspection A", "Inspection B", "Inspection C", "Inspection D"] },
-    /* DM 第 167 轮：其他车间，按看板小类分屏（PRO4 Machining 先不做）；线名要和 DM hourly.mjs MEET_SCREENS 一致 */
+    /* DM 第 167 轮：其他车间，按看板小类分屏（PRO4 Machining 第 183 轮补上）；线名要和 DM hourly.mjs MEET_SCREENS 一致 */
     PRO3: { sub: "PRO3 WELDING A–D", lines: ["Welding A line", "Welding B line", "Welding C line", "Welding D line"] },
     PRO4C: { sub: "PRO4 C-SHAFT", area: "PRO4", noNg: 1, lines: ["C-Shaft Body A", "C-Shaft Body B", "C-Shaft Body C", "C-Shaft Pin A", "C-Shaft Pin B", "C-Shaft Pin C"] },
     PRO4F: { sub: "PRO4 FRAME", area: "PRO4", noNg: 1, lines: ["Frame No.1", "Frame No.2", "Frame No.3", "Frame No.4", "Frame No.5"] },
+    PRO4M: { sub: "PRO4 MACHINING", area: "PRO4", noNg: 1, lines: ["Press C-Shaft", "Piston Grinding", "Piston Balljion", "Rod balljion", "Rod Pispin"] },   // DM 第 183 轮
     PRO5: { sub: "PRO5 HONING", lines: ["Frame Honing FL", "Piston honing FL", "Cylinder Honing"] }
   };
   /* DM 第 171 轮 顶栏两级：先选车间，有小类的（PRO2 / PRO4）旁边再出小类按钮，和看板主页一样 */
-  var GROUPS = [["PRO1", ["PRO1"]], ["PRO2", ["PRO2", "PRO2S"]], ["PRO3", ["PRO3"]], ["PRO4", ["PRO4C", "PRO4F"]], ["PRO5", ["PRO5"]]];
-  var SUBL = { PRO2: "Final", PRO2S: "Shipping", PRO4C: "C-Shaft", PRO4F: "Frame" };
+  var GROUPS = [["PRO1", ["PRO1"]], ["PRO2", ["PRO2", "PRO2S"]], ["PRO3", ["PRO3"]], ["PRO4", ["PRO4C", "PRO4F", "PRO4M"]], ["PRO5", ["PRO5"]]];
+  var SUBL = { PRO2: "Final", PRO2S: "Shipping", PRO4C: "C-Shaft", PRO4F: "Frame", PRO4M: "Machining" };
   function lk(n) { return normName(String(n || "").replace(/c-?shft/gi, "cshaft")); }   // 看板里有错拼 C-Shft Pin B
   function areaOfHash() { var m = /^#meeting(?:\/(\w+))?$/.exec(location.hash); return m ? (AREAS[(m[1] || "").toUpperCase()] ? m[1].toUpperCase() : "PRO2") : null; }
   var T = {
