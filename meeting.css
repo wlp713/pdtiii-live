@@ -76,6 +76,7 @@ body.mtg-on #bg-aurora, body.mtg-on #bg-aurora *, body.mtg-on #restoreModsBtn { 
 .ms-wrap { flex: 1; min-height: 0; }
 .ms-grid { display: grid; gap: 4px 0; align-items: stretch; height: 100%; }
 .md-list { justify-content: space-evenly; }
+#mtg.no-ng .mi-box { display: none; } #mtg.no-ng .mtg-cards { grid-column: 1 / -1; }
 .mtg-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--gap); min-height: 0; }
 .ms-th { font-family: var(--num); font-size: 14px; font-weight: 500; color: var(--ink4); text-align: center; padding-bottom: 5px; position: relative; white-space: nowrap; }
 .ms-th.win { color: var(--ink2); }
