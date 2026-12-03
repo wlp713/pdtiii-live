@@ -20,8 +20,8 @@
     PRO2S: { sub: "PRO2 SHIPPING A–D", area: "PRO2", lines: ["Inspection A", "Inspection B", "Inspection C", "Inspection D"] },
     /* DM 第 167 轮：其他车间，按看板小类分屏（PRO4 Machining 先不做）；线名要和 DM hourly.mjs MEET_SCREENS 一致 */
     PRO3: { sub: "PRO3 WELDING A–D", lines: ["Welding A line", "Welding B line", "Welding C line", "Welding D line"] },
-    PRO4C: { sub: "PRO4 C-SHAFT", area: "PRO4", lines: ["C-Shaft Body A", "C-Shaft Body B", "C-Shaft Body C", "C-Shaft Pin A", "C-Shaft Pin B", "C-Shaft Pin C"] },
-    PRO4F: { sub: "PRO4 FRAME", area: "PRO4", lines: ["Frame No.1", "Frame No.2", "Frame No.3", "Frame No.4", "Frame No.5"] },
+    PRO4C: { sub: "PRO4 C-SHAFT", area: "PRO4", noNg: 1, lines: ["C-Shaft Body A", "C-Shaft Body B", "C-Shaft Body C", "C-Shaft Pin A", "C-Shaft Pin B", "C-Shaft Pin C"] },
+    PRO4F: { sub: "PRO4 FRAME", area: "PRO4", noNg: 1, lines: ["Frame No.1", "Frame No.2", "Frame No.3", "Frame No.4", "Frame No.5"] },
     PRO5: { sub: "PRO5 HONING", lines: ["Frame Honing FL", "Piston honing FL", "Cylinder Honing"] }
   };
   /* DM 第 171 轮 顶栏两级：先选车间，有小类的（PRO2 / PRO4）旁边再出小类按钮，和看板主页一样 */
@@ -310,6 +310,7 @@
 
   function render() {
     if (!$("mtg")) return;
+    $("mtg").classList.toggle("no-ng", !!(AREAS[st.area] || {}).noNg);   // 2026-12-03 创始人：PRO4 不要 NG 栏，整排给问题卡
     document.querySelectorAll("#mtg [data-mk]").forEach(function (el) { el.textContent = t(el.getAttribute("data-mk")); });
     document.querySelectorAll("#mtgLang button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === st.lang); });
     document.querySelectorAll("#mtgScope button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === st.scope); });
