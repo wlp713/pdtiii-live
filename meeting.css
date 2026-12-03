@@ -146,7 +146,12 @@ body.mtg-on #bg-aurora, body.mtg-on #bg-aurora *, body.mtg-on #restoreModsBtn { 
 .mp .qb { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; box-sizing: border-box; overflow: hidden; padding: calc(2px * var(--k, 1)) 4px; border-radius: 8px; background: rgba(255,92,92,.08); box-shadow: inset 0 0 0 1px rgba(255,92,92,.22); }
 .mp .q { font-family: var(--num); font-size: calc(19px * var(--k, 1)); font-weight: 600; line-height: 1.1; color: var(--red); white-space: nowrap; }
 .mp .qb .d { max-width: 100%; font-size: calc(11px * var(--k, 1)); font-weight: 700; line-height: 1.1; word-break: keep-all; }
-.mp .tx { font-size: calc(20px * var(--k, 1)); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; padding-top: 2px; text-align: justify; }   /* 两端对齐：中文换行后右边不留半个字的空 */
+.mp .tx { font-size: calc(20px * var(--k, 1)); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; padding-top: 2px; }
+.mp .tx.j { text-align: justify; }   /* 两端对齐只给纯中文：中文换行后右边不留半个字的空；泰文 / 型号有空格，两端对齐会拉出大空隙 */
+.mp .tx .hr { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 5px; background: rgba(76,141,255,.14); color: #9cc0ff; font-family: var(--num); font-size: .72em; font-weight: 600; line-height: 1.5; vertical-align: .12em; white-space: nowrap; }
+.mp .tx .li { display: block; position: relative; padding-left: .8em; }
+.mp .tx .li::before { content: ""; position: absolute; left: .1em; top: .6em; width: .3em; height: .3em; border-radius: 50%; background: var(--ink3); }
+.mp .tx .hr + .li { display: inline; padding-left: 0; } .mp .tx .hr + .li::before { display: none; }
 .mp.gap { margin-top: auto; align-items: center; border-top: 1px solid var(--hair2); padding-bottom: 2px; }
 .mp.gap .q { color: var(--amber); }
 .mp.gap .qb { background: rgba(255,179,64,.08); box-shadow: inset 0 0 0 1px rgba(255,179,64,.25); }

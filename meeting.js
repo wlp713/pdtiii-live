@@ -256,7 +256,7 @@
       if (any) rowsHtml.push(html);   // 整班没开线的线不占行（创始人：无 LOSS 的隐藏）
     });
     fireSeen = fireNow;
-    box.innerHTML = '<div class="ms-grid' + (rowsHtml.length > 4 ? " dense" : "") + '" style="grid-template-columns:var(--lbl) repeat(' + cols.length + ',minmax(0,1fr));grid-template-rows:auto repeat(' + Math.max(1, rowsHtml.length) + ',minmax(0,1fr))">' + head + rowsHtml.join("") + '</div>';
+    box.innerHTML = '<div class="ms-grid' + (rowsHtml.length > 4 ? " dense" : "") + '" style="grid-template-columns:minmax(var(--lbl),max-content) repeat(' + cols.length + ',minmax(0,1fr));grid-template-rows:auto repeat(' + Math.max(1, rowsHtml.length) + ',minmax(0,1fr))">' + head + rowsHtml.join("") + '</div>';
     fitStrip(box);
   }
   /* DM 第 173 轮 横条自适应：线多（PRO4 C-Shaft 6 条）时每行变矮，差异数字会压到上一行的条上。
@@ -292,12 +292,20 @@
     var body = !s.groups.length && !s.gap ? '<div class="mtg-clear">' + ICON_OK + t("noLoss") + '</div>' : '<div class="mtg-items" data-k="' + esc(s.key) + '"></div>' + gapRow;
     return '<section class="mtg-box mc">' + head + body + '</section>';
   }
+  /* 2026-12-03 创始人：要看得出是第几小时的 LOSS → 行首小时标签（和顶部时间轴同写法 9:00）；合并的问题写多个小时 */
+  function hrTag(h) { return h && h.length ? '<span class="hr">' + h.map(function (x) { return x + ":00"; }).join(" · ") + '</span>' : ""; }
+  /* 作业长常写「-A -B」或换行列多条：拆成分行，去掉行首的 -，长空格也当分隔 */
+  function txLines(tx) {
+    var parts = String(tx || "").split(/\n|\s{2,}|\s+-\s*|^\s*-\s*/).map(function (x) { return x.replace(/^[-•·\s]+/, "").trim(); }).filter(Boolean);
+    if (parts.length < 2) return esc(parts[0] || tx || "");
+    return parts.map(function (x) { return '<span class="li">' + esc(x) + '</span>'; }).join("");
+  }
   function probRow(g, S) {
     var p = g.p, tx = st.lang === "zh" ? (p.zh || p.text) : (p.text || p.zh), dk = p.d ? p.d.zh : "";
-    /* 创始人：小字（类别 / 设备 / 泰文备注 / 小时）全不要，只写问题点；部门写在左边 LOSS 数字下面，数字做成小框 */
+    /* 创始人：小字（类别 / 设备 / 泰文备注）全不要（小时 2026-12-03 起要显示），只写问题点；部门写在左边 LOSS 数字下面，数字做成小框 */
     return { q: g.q, html: '<div class="mp"><div class="qb"><span class="q">' + (g.q ? neg(g.q) : "—") + '</span>' +
       (p.d ? '<span class="d" style="color:' + (S.color[dk] || "#9aa6b8") + '">' + esc(nm(p.d)) + '</span>' : "") + '</div>' +
-      '<div class="tx">' + esc(tx || nm(p.t)) + '</div></div>' };
+      '<div class="tx' + (/[一-鿿]/.test(tx) && !/[฀-๿]/.test(tx) ? " j" : "") + '">' + hrTag(g.hours) + txLines(tx || nm(p.t)) + '</div></div>' };
   }
 
   function render() {
