@@ -133,7 +133,11 @@ body.mtg-on #bg-aurora, body.mtg-on #bg-aurora *, body.mtg-on #restoreModsBtn { 
 .mc { display: flex; flex-direction: column; padding: 8px 6px 8px; }   /* 四周只留 6–8px：空间尽量给问题文字（创始人 11-25） */
 .mc-hd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: end; flex: none; padding: 0 4px; }
 .mc-nm { font-size: 22px; font-weight: 800; letter-spacing: .03em; line-height: 1.1; white-space: nowrap; }
-.mc-rt { grid-column: 1; font-size: 13px; line-height: 1.2; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-rt { grid-column: 1; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; line-height: 1.2; color: var(--ink3); white-space: nowrap; }
+.mc-rt .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mc-rt .mc-cup, .mc-rt .mc-best, .mc-rt .mc-pf { margin-left: 0; flex: none; }
+.mc-rt .mc-cup svg { width: 16px; height: 16px; } .mc-rt .mc-cup.big svg { width: 20px; height: 20px; }
+.mc-rt .mc-best { font-size: 13px; } .mc-rt .mc-best svg { width: 13px; height: 13px; } .mc-rt .mc-pf { font-size: 11px; padding: 1px 5px; }
 .mc-rt b { font-family: var(--num); font-weight: 600; }
 .mc-ls { grid-column: 2; grid-row: 1 / 3; text-align: right; }
 .mc-ls b { display: block; font-family: var(--num); font-size: 38px; font-weight: 600; line-height: .9; color: var(--red); letter-spacing: -.01em; }

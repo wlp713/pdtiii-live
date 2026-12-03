@@ -285,9 +285,10 @@
     }
     /* DM 第 146 轮：整班（已结束的小时）≥98% 奖杯、≥105% 大金杯；本班最高连胜 🔥×N */
     var cup = s.rate >= 1.05 ? '<span class="mc-cup big">' + CUP + '</span>' : s.rate >= 0.98 ? '<span class="mc-cup">' + CUP + '</span>' : "";
+    /* DM 第 185 轮：奖杯 / PERFECT / 火苗放到线名下面一行（达成率前），线名行只放线名，不再压右边的 LOSS 大数字 */
     var best = (s.pf ? '<span class="mc-pf">PERFECT' + (s.pf > 1 ? "×" + s.pf : "") + '</span>' : "") + (s.best ? '<span class="mc-best">' + FLAME + '<b>×' + s.best + '</b></span>' : "");
-    var head = '<div class="mc-hd"><span class="mc-nm">' + esc(short(s.name)) + cup + best + '</span><span class="mc-ls' + (s.l > 0 ? "" : " z") + '"><b>' + neg(s.l) + '</b><span>' + t("loss") + '</span></span>' +
-      '<span class="mc-rt">' + t("rate") + ' <b style="color:' + rc + '">' + (rate == null ? "—" : rate + "%") + '</b> · <span class="n">' + n0(s.a) + ' / ' + n0(s.p) + '</span></span></div>' +
+    var head = '<div class="mc-hd"><span class="mc-nm">' + esc(short(s.name)) + '</span><span class="mc-ls' + (s.l > 0 ? "" : " z") + '"><b>' + neg(s.l) + '</b><span>' + t("loss") + '</span></span>' +
+      '<span class="mc-rt">' + cup + best + '<span class="tx">' + t("rate") + ' <b style="color:' + rc + '">' + (rate == null ? "—" : rate + "%") + '</b> · <span class="n">' + n0(s.a) + ' / ' + n0(s.p) + '</span></span></span></div>' +
       '<div class="mc-bar">' + segs + '</div>';
     var gapRow = s.gap > 0 ? '<div class="mp gap"><div class="qb"><span class="q">' + neg(s.gap) + '</span></div><div class="tx"><span class="sw"></span>' + t("gapTx") + '</div></div>' : "";
     var body = !s.groups.length && !s.gap ? '<div class="mtg-clear">' + ICON_OK + t("noLoss") + '</div>' : '<div class="mtg-items" data-k="' + esc(s.key) + '"></div>' + gapRow;
