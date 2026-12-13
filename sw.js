@@ -1,8 +1,10 @@
 /* PDTIII 看板 Service Worker — 离线壳: 缓存页面自身, 数据仍走 Firebase 实时网络 */
-var CACHE = 'pdtiii-shell-v46'; // 2026-11-24 作战模式也显示 <70 红色实心块
+var CACHE = 'pdtiii-shell-v47'; // 第 226 轮 · 看板操作与读数反馈
 var CORE = [
   './',
   './index.html',
+  './motion/base.css?v=226',
+  './motion/digits.js?v=226',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',

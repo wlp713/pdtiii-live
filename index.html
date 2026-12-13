@@ -975,30 +975,20 @@
   .kpi-meter .ok { background: #22c58b; }
   .kpi-meter .warn { background: #f5a524; }
   .kpi-meter .bad { background: #f04848; }
-  /* 小特效: 状态条上一道扫光(分段条依次扫过); 低性能/减少动效时关闭 */
-  @keyframes kpiSweep { 0% { transform: translateX(-100%); } 55%, 100% { transform: translateX(350%); } }
-  @keyframes kpiPip { 0% { transform: translateX(-110%); } 22%, 100% { transform: translateX(110%); } }
-  .kpi-meter i.fill::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent); animation: kpiSweep 4s ease-in-out infinite; }
-  .kpi-meter b.on::after, .kpi-meter b.ok::after, .kpi-meter b.warn::after, .kpi-meter b.bad::after { content: ""; position: absolute; inset: 0;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-110%); animation: kpiPip 4s ease-in-out infinite; }
-  .kpi-meter b:nth-child(2)::after { animation-delay: 0.09s; }
-  .kpi-meter b:nth-child(3)::after { animation-delay: 0.18s; }
-  .kpi-meter b:nth-child(4)::after { animation-delay: 0.27s; }
-  .kpi-meter b:nth-child(5)::after { animation-delay: 0.36s; }
-  .kpi-meter b:nth-child(6)::after { animation-delay: 0.45s; }
-  .kpi-meter b:nth-child(7)::after { animation-delay: 0.54s; }
-  .kpi-meter b:nth-child(8)::after { animation-delay: 0.63s; }
-  .kpi-meter b:nth-child(9)::after { animation-delay: 0.72s; }
-  .kpi-meter b:nth-child(10)::after { animation-delay: 0.81s; }
-  .kpi-meter b:nth-child(11)::after { animation-delay: 0.90s; }
-  .kpi-meter b:nth-child(12)::after { animation-delay: 0.99s; }
-  .kpi-meter b:nth-child(13)::after { animation-delay: 1.08s; }
-  .kpi-meter b:nth-child(14)::after { animation-delay: 1.17s; }
-  .kpi-meter b:nth-child(15)::after { animation-delay: 1.26s; }
-  .kpi-meter b:nth-child(16)::after { animation-delay: 1.35s; }
-  body.low-perf .kpi-meter i.fill::after, body.low-perf .kpi-meter b::after { display: none; }
-  @media (prefers-reduced-motion: reduce) { .kpi-meter i.fill::after, .kpi-meter b::after { display: none; } }
+
+  /* 第 226 轮 · 保持读数和行序稳定，只有实际进度改变才移动。 */
+  @media (prefers-reduced-motion: no-preference) {
+    body:not(.low-perf) :is(.ws-btn,.mtg-seg button,.detail-modes button) {
+      transition: transform 230ms var(--dm-press,ease-out), background-color 120ms ease, border-color 120ms ease;
+    }
+    body:not(.low-perf) :is(.ws-btn,.mtg-seg button,.detail-modes button):not(.dim,:disabled):active {
+      transform:scale(.982); transition-duration:65ms;
+    }
+    body:not(.low-perf) :is(.ex-modal.open > .ex-modal-box,.detail-modal.open > .detail-box,.modal-overlay.open > .modal) {
+      animation:dmDetail 215ms var(--dm-panel,ease-out);
+    }
+  }
+  @keyframes dmDetail { from { opacity:.4; transform:translateY(9px) scale(.988); } }
 
   /* ── 列表: 卡片行(日常视图, 非全部线体) ── */
   body:not(.battle-mode) #mainTable:not(.all-lines) { border-collapse: separate; border-spacing: 0 6px; }
@@ -1141,6 +1131,8 @@
   });
 })();
 </script>
+<link rel="stylesheet" href="./motion/base.css?v=226">
+<script defer src="./motion/digits.js?v=226"></script>
 </head>
 <body>
 <!-- ★ 2026-09-27 极光光效背景层: 置于最底, 数据层之上有 z-index:1 -->
@@ -2355,6 +2347,7 @@ function renderKPIs(view) {
     outCard("kpiFinal", sumOf(fin, "cum"), sumOf(fin, "plan"));
     outCard("kpiMotor", sumOf(mot, "cum"), sumOf(mot, "plan"));
   }
+  if (window.dmDigits) window.dmDigits(wsSel, document, ".kpi-val > .value");
   // 说明小字不再常显(日常大屏), 改为整卡悬浮提示
   document.querySelectorAll(".kpis .kpi").forEach(k => {
     const lb = k.querySelector(".label"), sb = k.querySelector(".sub");
