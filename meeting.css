@@ -294,3 +294,4 @@ body.mtg-on #bg-aurora, body.mtg-on #bg-aurora *, body.mtg-on #restoreModsBtn { 
 .fb-history .fb-chart header em{font-size:1cqw}
 .fb-history .fb-chart header b{font-size:1.27em!important}
 #mtgFish article .fb-note{font-size:.85em}
+.fb-sync{margin-left:auto;white-space:nowrap;color:#94b6c8} .fb-sync.warn{color:#ffbd73}

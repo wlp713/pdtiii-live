@@ -75,9 +75,12 @@
       const {rule,note}=decide(p);
       add(rule,units(p.qty),{...row,p,note});
     }
+    const archived=new Map();
     for(const p of d.ledger||[]) {
       total+=units(p.qty);
-      record(p,{line:p.line,hour:p.hour,date:p.date,shift:p.shift,label:p.label});
+      const id=p.group+'|'+p.zh;
+      if(!archived.has(id)) archived.set(id,[p.group,null,p.zh,p.th]);
+      add(archived.get(id),units(p.qty),{line:p.line,hour:p.hour,date:p.date,shift:p.shift,label:p.label,p,note:p.note});
     }
     for (const line of d.lines) for (const h of line.h) {
       if (h.st !== 'done' || !hours.includes(h.hour)) continue;
@@ -113,47 +116,81 @@
     }
     return null;
   }
-  function parseLedger(csv,file) {
-    const rows=[];
-    let fields=[],cell='',quoted=false;
-    csv=csv.replace(/^\uFEFF/,'')+'\n';
-    for(let i=0;i<csv.length;i++) {
-      const c=csv[i];
-      if(c==='"') {
-        if(quoted && csv[i+1]==='"') { cell+='"'; i++; }
-        else quoted=!quoted;
-      } else if(!quoted && (c===',' || c==='\n')) {
-        fields.push(cell.replace(/\r$/,'')); cell='';
-        if(c==='\n') { if(fields.length>1) rows.push(fields); fields=[]; }
-      } else cell+=c;
-    }
-    if(quoted || rows.shift()?.join(',')!=='date,shift,area,line,hour,type,equip,dept,qty,by,problem_name,problem,problem_zh' || !rows.length) throw Error('CSV');
-    const data=rows.map(cols=>{
-      const [date,shift,,line,label,type,equip,dept,qty,,,text,zh]=cols;
-      const hour=Number(label?.split(':')[0]);
-      if(cols.length!==13 || !valid(date) || !['DAY','NIGHT'].includes(shift) || !line || !/^\d\d:\d\d-/.test(label) || hour>23 || !/^\d+(\.\d)?$/.test(qty)) throw Error('CSV');
-      return {date,shift,line,hour,label,type,equip,d:{zh:dept,th:dept},qty:Number(qty),text,zh};
-    });
-    const dates=data.map(r=>r.date).sort();
-    const m=file.match(/_(\d{4}-\d\d-\d\d)_(\d{4}-\d\d-\d\d)\.csv$/i);
-    const from=m?.[1]||dates[0], to=m?.[2]||dates.at(-1);
-    if(!valid(from)||!valid(to)||from>dates[0]||to<dates.at(-1)) throw Error('dates');
-    return {from,to,data};
+  // History contains classified counts only. A failed month never becomes a zero.
+  const months = new Map();
+  const startMonth = '2026-01';
+  function monthKeys(from,to) {
+    const keys=[];
+    for(let m=from.slice(0,7);m<=to.slice(0,7);m=day(m+'-01',32).slice(0,7))
+      if(m>=startMonth) keys.push(m);
+    return keys;
+  }
+  async function getMonth(screen,month,today) {
+    const id=screen+'|'+month, now=Date.now(), hit=months.get(id);
+    if(hit && hit.today===today && hit.until>now) return hit.job;
+    const job=(async()=>{
+      const abort=new AbortController(), timer=setTimeout(()=>abort.abort(),30000);
+      try {
+        const res=await fetch('https://asia-southeast1-dm111-e8a7d.cloudfunctions.net/meetingHistory',{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{screen,month}}),
+          signal:abort.signal,credentials:'omit',cache:'no-store'
+        });
+        if(!res.ok) throw Error('network');
+        const d=(await res.json()).result;
+        const last=day(day(month+'-01',32).slice(0,7)+'-01',-1);
+        if(d?.v!==1 || d.screen!==screen || d.from!==month+'-01' || d.to!==(last<today?last:today) ||
+           !Array.isArray(d.rows) || !Number.isFinite(d.at) || d.rows.some(r=>
+             !valid(r.date) || r.date<d.from || r.date>d.to || !['DAY','NIGHT'].includes(r.shift) ||
+             !Number.isInteger(r.hour) || !Number.isInteger(r.group) || r.group<0 || r.group>4 ||
+             !Number.isFinite(r.qty) || r.qty<=0 || !Array.isArray(r.note))) throw Error('history');
+        return d;
+      } finally {clearTimeout(timer);}
+    })();
+    months.set(id,{job,today,until:now+(month>=day(today,-1).slice(0,7)?120000:900000)});
+    for(const [k,v] of months) if(v.until<=now || months.size>18) months.delete(k);
+    try{return await job;}catch(e){if(months.get(id)?.job===job) months.delete(id);throw e;}
+  }
+  function history(root,screen,today,range,redraw) {
+    const current=monthKeys(range[0],range[1]), prior=monthKeys(range[2],range[3]);
+    const keys=[...new Set([...current,...prior])], id=[screen,today,...keys].join('|');
+    const old=root.history;
+    if(old?.id===id && (old.pending || old.next>Date.now())) return old;
+    const state=root.history={id,pending:true,ledger:old?.id===id?old.ledger:null};
+    (async()=>{
+      const loaded=[], failed=[];
+      // Limit simultaneous reads even when selecting a long custom interval.
+      for(let i=0;i<keys.length;i+=2) {
+        if(root.history!==state) return;
+        await Promise.all(keys.slice(i,i+2).map(async m=>{
+          try{loaded.push(await getMonth(screen,m,today));}catch{failed.push(m);}
+        }));
+      }
+      if(root.history!==state) return;
+      state.pending=false;
+      state.failed=failed;
+      state.next=Date.now()+(failed.length?30000:120000);
+      if(!failed.length || !state.ledger || state.ledger.failed.length) {
+        const data=loaded.flatMap(d=>d.rows).sort((a,b)=>b.date.localeCompare(a.date)||a.line.localeCompare(b.line)||a.hour-b.hour);
+        state.ledger={from:startMonth+'-01',to:today,data,failed,at:loaded.length?Math.min(...loaded.map(x=>x.at)):null};
+      }
+      redraw();
+    })();
+    return state;
   }
   function selectLedger(ledger,range,lines,shift,current) {
     if(!range || !ledger) return [];
     const [from,to,prev,end]=range;
     const done=new Set(current.lines.flatMap(l=>l.h.filter(h=>h.st==='done').map(h=>h.hour)));
-    // CSV exports do not identify the last closed production hour. Suppress partial-day comparisons.
-    const active = to===current.source.date && ledger===current.source.ledger;
+    const active = to===current.source.date;
     function select(a,b) {
+      if(monthKeys(a,b).some(m=>ledger.failed.includes(m))) return null;
       if(a<ledger.from || b>ledger.to) return null;
       const rows=ledger.data.filter(r=>r.qty>0 && r.date>=a && r.date<=b && lines.has(key(r.line)) && (!shift || r.shift===shift)
         && (!active || r.date!==b || (r.shift===current.source.shift ? done.has(r.hour) : current.source.shift==='NIGHT')));
       return rows.length ? aggregate({lines:[],ledger:rows},[]) : null;
     }
     // Avoid presenting a shorter prior month as the same elapsed interval.
-    const short=(to===current.source.date && !active) || active && (Date.parse(to)-Date.parse(from)>Date.parse(end)-Date.parse(prev));
+    const short=active && (Date.parse(to)-Date.parse(from)>Date.parse(end)-Date.parse(prev));
     return [select(from,to),short?null:select(prev,end)];
   }
   function filters(root,d,hours,lang,esc,redraw) {
@@ -165,46 +202,47 @@
       root.f={mode:'live',shift:'',lines:new Set(),from:day(today,-7),to:day(today,-1)};
     }
     const f=root.f, live=f.mode==='live';
-    const ledger=root.csv || d.source.ledger;
-    const range=periods(f.mode,today,f.from,f.to);
+
+    const range=f.mode==='custom' && f.from<'2026-01-01'?null:periods(f.mode,today,f.from,f.to);
+    const state=range?history(root,d.screen,today,range,redraw):{};
+    const ledger=state.ledger;
     const selected=names.filter(n=>!f.lines.size || f.lines.has(n));
     const [now,prev]=live?[aggregate({...d,lines:d.lines.filter(l=>selected.includes(l.name))},hours),null]:
       selectLedger(ledger,range,new Set(selected.map(key)),f.shift,d);
     const opts=(list,value)=>list.map(([v,a,b])=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+tr(a,b)+'</option>').join('');
     const modes=[['live','跟随会议','ตามรอบประชุม'],['yesterday','昨天','เมื่อวาน'],['week','本周','สัปดาห์นี้'],['lastWeek','上周','สัปดาห์ก่อน'],['month','本月','เดือนนี้'],['lastMonth','上月','เดือนก่อน'],['custom','自定义','กำหนดเอง']];
     const shifts=[['','全部班次','ทุกกะ'],['DAY','白班','กะเช้า'],['NIGHT','夜班','กะดึก']];
-    const date=k=>'<input type="date" data-filter="'+k+'" min="2000-01-01" max="'+today+'" value="'+esc(f[k])+'">';
+    const date=k=>'<input type="date" data-filter="'+k+'" min="2026-01-01" max="'+today+'" value="'+esc(f[k])+'">';
     const line=(v,name,on)=>'<button data-line="'+esc(v)+'" aria-pressed="'+on+'">'+esc(name)+'</button>';
+    const status=state.failed?.length
+      ? (ledger?.at && !ledger.failed.length ? tr('更新失败 · 保留上次结果','โหลดไม่สำเร็จ · ข้อมูลก่อนหน้า') : tr('读取失败 · ','โหลดไม่สำเร็จ · ')+state.failed.join(', '))
+      : state.pending?tr('读取中…','กำลังโหลด…'):tr('DM 自动同步','ซิงก์ DM');
     const controls='<div class="fb-controls"><select data-filter="mode">'+opts(modes,f.mode)+'</select>'+
       (f.mode==='custom'?date('from')+' – '+date('to'):'')+
       (live?'':'<select data-filter="shift">'+opts(shifts,f.shift)+'</select>')+
       '<div>'+line('',tr('全部线','ทุกไลน์'),!f.lines.size)+names.map(n=>line(n,n.replace(/ line$/i,''),f.lines.has(n))).join('')+'</div>'+
-      '<label title="DM LOSS CSV">'+tr('导入台账','นำเข้า')+' CSV<input type="file" accept=".csv" hidden></label>'+
-      (root.csv?'<button data-clear>CSV ×</button>':'')+'</div>';
+      (live?'':'<span class="fb-sync'+(state.failed?.length?' warn':'')+'">'+esc(status)+'</span>')+
+      (state.failed?.length?'<button data-retry>'+tr('立即重试','ลองอีกครั้ง')+'</button>':'')+'</div>';
     const span=(a,b)=>a===b?a:a+' – '+b;
     const caption=live?tr('按记录初分 · 点击查看依据','จัดกลุ่มเบื้องต้น · กดดูเหตุผล'):
       !range?tr('请检查起止日期','ตรวจสอบช่วงวันที่'):
-      (root.csv?'CSV · ':'')+tr('填报量 ','ยอดที่รายงาน ')+span(...range)+(range[1]===today?(root.csv?tr(' · 截至导出，未对齐小时',' · ตามไฟล์ ไม่เทียบรายชั่วโมง'):tr(' · 已结束时段',' · รอบที่จบแล้ว')):'')+
+      esc(d.screen)+' · '+tr('填报量 ','ยอดที่รายงาน ')+span(...range)+(range[1]===today?(tr(' · 已结束时段',' · รอบที่จบแล้ว')):'')+
       (now ? (prev?'  /  '+tr('对比 ','เทียบ ')+span(range[2],range[3]):tr(' · 无可比记录',' · ไม่มีข้อมูลเปรียบเทียบ')):'');
-    root.onchange=async e=>{
+    root.onchange=e=>{
       const el=e.target;
-      if(el.type==='file') {
-        const file=el.files[0]; if(!file) return;
-        try {
-          const parsed=parseLedger(await file.text(),file.name);
-          if(root.area!==area) return;
-          root.csv=parsed;
-          f.mode='custom'; f.from=root.csv.from; f.to=root.csv.to>today?today:root.csv.to;
-          f.shift=''; f.lines.clear();
-        } catch { el.value=''; alert(tr('请使用 DM 后台导出的原始 LOSS 台账 CSV，检查日期、时段和数量。','กรุณาใช้ไฟล์ CSV จาก DM และตรวจสอบวันที่ เวลา และจำนวน'));return; }
-      } else if(el.dataset.filter) f[el.dataset.filter]=el.value;
-      redraw();
+      if(el.dataset.filter) {
+        if(root.history?.failed?.length) root.history.next=0;
+        f[el.dataset.filter]=el.value;
+        redraw();
+      }
     };
-    const empty=!range?tr('请检查起止日期','ตรวจสอบช่วงวันที่'):!ledger?tr('请导入 DM 台账 CSV','กรุณานำเข้า CSV จาก DM'):
-      tr('所选范围没有可用记录 · 台账覆盖 ','ไม่มีข้อมูลในช่วงที่เลือก · ช่วงไฟล์ ')+span(ledger.from,ledger.to);
+    const empty=!range?tr('请检查起止日期','ตรวจสอบช่วงวันที่'):
+      state.pending&&!ledger?tr('正在读取 DM 台账…','กำลังโหลดข้อมูล DM…'):
+      state.failed?.length?tr('读取失败，自动重试 · ','โหลดไม่สำเร็จ จะลองใหม่ · ')+state.failed.join(', '):
+      tr('所选范围没有 LOSS 填报记录','ไม่มีรายการ LOSS ในช่วงที่เลือก');
     return {now,prev,controls,caption,empty,live,f};
   }
-  if (typeof module !== 'undefined') { module.exports = Object.assign(aggregate,{decide,periods,parseLedger,selectLedger,key}); return; }
+  if (typeof module !== 'undefined') { module.exports = Object.assign(aggregate,{decide,periods,monthKeys,selectLedger,key,history}); return; }
   window.drawMeetingFish = function(root,d,hours,lang,esc,redraw) {
     const zh = lang==='zh', tr=(a,b)=>zh?a:b;
     const fmt = q => (q/10).toLocaleString('en-US',{maximumFractionDigits:1});
@@ -215,7 +253,7 @@
       const diff=q-old, pct=old ? (Math.abs(diff)*100/old).toFixed(1)+'%' : tr('新增','ใหม่');
       return '<i class="fb-delta '+(diff>0?'more':diff<0?'less':'')+'" title="'+tr('上期 ','ก่อนหน้า ')+fmt(old)+'">'+(diff?(diff>0?'↑ ':'↓ ')+pct:'—')+'</i>';
     };
-    const labels = (a,b)=>'<span><strong>'+tr(a,b)+'</strong><small>'+tr(b,a)+'</small></span>';
+    const labels = (a,b)=>'<span><strong>'+esc(tr(a,b))+'</strong><small>'+esc(tr(b,a))+'</small></span>';
     const details = [];
     function button(items,name,style='') {
       const q = items.reduce((n,i)=>n+i.q,0);
@@ -248,14 +286,16 @@
       '<div class="fb-total">'+(live?labels('损失总量','LOSS รวม'):labels('台账填报量','ยอดที่รายงาน'))+'<b>'+fmt(total)+'</b>'+tr('台','เครื่อง')+delta(total,prev?.total)+'</div>'+
       '<footer>'+ (flags || (total?tr('全部损失已初分','จัดกลุ่มเบื้องต้นครบแล้ว'):tr('当前范围暂无损失','ไม่มี LOSS ในช่วงนี้'))) +'</footer>');
     root.closest('#mtg').classList.toggle('fb-history',!live);
-    if (root._last === html && root._data === d.source && root._csv===root.csv) return;
-    root._csv=root.csv;
+    if (root._last === html && root._data === d.source && root._ledger===root.history?.ledger) return;
+    root._ledger=root.history?.ledger;
     root._last = html; root._data = d.source;
     root.innerHTML = html+'<dialog><header></header><div></div></dialog>';
     const dialog = root.querySelector('dialog');
     root.onclick = e=>{
       const btn = e.target.closest('button');
-      if(btn?.hasAttribute('data-clear')) { root.csv=null; f.mode='live'; redraw(); return; }
+      if(btn?.hasAttribute('data-retry') && root.history) {
+        root.history.next=0; redraw(); return;
+      }
       if(btn?.hasAttribute('data-line')) {
         const v=btn.dataset.line;
         if(!v) f.lines.clear();
@@ -268,10 +308,10 @@
       if (!btn?.hasAttribute('data-frow')) return;
       const {items,name,q} = details[btn.dataset.frow];
       dialog.querySelector('header').innerHTML = name+'<b>'+fmt(q)+'</b><button data-close>'+tr('关闭','ปิด')+' ×</button>';
-      const desc = p=>[p.text,p.zh,p.t?.[lang]||p.type,p.equip,p.d?.[lang]||p.d?.zh].filter(Boolean).map(esc).join(' · ');
+      const desc = p=>p.group!=null?esc(tr(p.zh,p.th)):[p.text,p.zh,p.t?.[lang]||p.type,p.equip,p.d?.[lang]||p.d?.zh].filter(Boolean).map(esc).join(' · ');
       dialog.querySelector('div').innerHTML = items.flatMap(i=>i.rows.map(r=>
-        '<article><strong>'+(r.date?r.date+' '+(r.shift==='DAY'?tr('白班','กะเช้า'):tr('夜班','กะดึก'))+' · ':'')+esc(r.line)+' · '+esc(r.label||r.hour+(r.hour>=20||r.hour<8?':30':r.hour>=18?':20':':00'))+'</strong><b>'+fmt(r.q)+'</b><p>'+
-        (r.p?desc(r.p)+'<br><span class="fb-note">'+tr(...r.note)+'</span>':r.reported?tr('填报 ','รายงาน ')+fmt(r.reported)+'<br>'+r.ps.map(p=>desc(p)+' ('+esc(p.qty)+')').join('<br>'):tr(i.rule[2],i.rule[3]))+'</p></article>'
+        '<article><strong>'+(r.date?esc(r.date)+' '+(r.shift==='DAY'?tr('白班','กะเช้า'):tr('夜班','กะดึก'))+' · ':'')+esc(r.line)+' · '+esc(r.label||r.hour+(r.hour>=20||r.hour<8?':30':r.hour>=18?':20':':00'))+'</strong><b>'+fmt(r.q)+'</b><p>'+
+        (r.p?desc(r.p)+'<br><span class="fb-note">'+esc(tr(...r.note))+'</span>':r.reported?tr('填报 ','รายงาน ')+fmt(r.reported)+'<br>'+r.ps.map(p=>desc(p)+' ('+esc(p.qty)+')').join('<br>'):tr(i.rule[2],i.rule[3]))+'</p></article>'
       )).join('');
       dialog.showModal();
       dialog.querySelector('div').scrollTop=0;

@@ -343,7 +343,7 @@
     $("mtgSub").innerHTML = AREAS[st.area].sub + " · " + esc(String(d.date).slice(5).replace("-", "/")) + " " + t(d.shift === "NIGHT" ? "night" : "day") + ' · <b class="n">' + winLabel(scopeH) + "</b>";
     if (st.fish) {
       $("mtgWk").hidden = true;
-      window.drawMeetingFish(fish, { source:d, lines:arr(d.lines).map(l => ({ ...l, h:arr(l.h) })), probs:arr(d.probs) }, scopeH, st.lang, esc, render);
+      window.drawMeetingFish(fish, { source:d, screen:st.area, lines:arr(d.lines).map(l => ({ ...l, h:arr(l.h) })), probs:arr(d.probs) }, scopeH, st.lang, esc, render);
       return;
     }
     var S = summarize(d, scopeH);
@@ -442,11 +442,11 @@
     if (!on) $("mtgFish").querySelector("dialog[open]")?.close();
     if (!on) {
       st.fish = false;
-      // Clear locally imported records when leaving the meeting on a shared screen.
+      // Detach pending renders when leaving the meeting.
       const root = $("mtgFish");
       root.replaceChildren();
       root.onclick = root.onchange = null;
-      root.csv = root._csv = root._data = root._last = root.area = root.f = null;
+      root.history = root._ledger = root._data = root._last = root.area = root.f = null;
     }
     el.hidden = !on;
     document.body.classList.toggle("mtg-on", on);
