@@ -232,3 +232,65 @@ body.mtg-on #bg-aurora, body.mtg-on #bg-aurora *, body.mtg-on #restoreModsBtn { 
 .mn-t span b { font-family: var(--num); font-weight: 700; color: var(--red); }
 .mn-t span.mo { background: rgba(255, 255, 255, .05); } .mn-t span.mo em { color: var(--ink3); }
 @media (max-width: 1500px) { .mn { padding: 6px 0; } .mn-h .nm { font-size: 14px; } .mn-h .q { font-size: 20px; } .mn-h .rt { font-size: 11px; } .mn-t { gap: 4px; margin-top: 5px; } .mn-t span { font-size: 12px; padding: 2px 7px; } }
+
+#mtg #mtgFishBtn{flex:none;color:#86dace;font-size:14px;font-weight:700;border:1px solid #316662;background:#102a2a;border-radius:7px;padding:3px 11px}
+#mtg.fish-on .mtg-body,#mtgFish[hidden]{display:none}
+#mtgFish{position:relative;container-type:size;background:#0b111b;border:1px solid #202c3d;border-radius:16px;overflow:hidden;font-variant-numeric:tabular-nums}
+.fb-title,#mtgFish footer{position:absolute;left:2%;right:2%;display:flex;align-items:center;gap:1.6em;color:#aabbd1;font-size:1.05cqw}
+.fb-title{top:0;height:9%;border-bottom:1px solid #243143;justify-content:space-between}
+.fb-title h2{color:#f3f7fc;font-size:1.75cqw;margin:0}
+.fb-title i{color:#92b8eb;font-style:normal;margin-left:.4em}
+.fb-chart{position:absolute;inset:10% 16% 8% 2%;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:0 2%}
+.fb-chart section{min-width:0;position:relative;color:var(--fc)}
+.fb-chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fb-chart path{stroke:currentColor;stroke-width:4;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.fb-chart section:nth-child(n+3) svg{transform:scaleY(-1)}
+.fb-chart header{position:absolute;width:79%;display:flex;align-items:center;gap:.8cqw;top:0;height:16%;font-size:1.52cqw}
+.fb-chart section:nth-child(n+3) header{top:84%}
+#mtgFish strong,#mtgFish small{display:block;line-height:1.28;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#mtgFish small{font-size:.86cqw;color:#a7b7cb;font-weight:400}
+#mtgFish b{margin-left:auto;font-size:1.28em;font-family:var(--num)}
+.fb-chart em{font-style:normal;font-size:1.2cqw}
+.fb-chart p{position:absolute;top:40%;left:10%;color:#869ab1;font-size:1.1cqw}
+#mtg .fb-chart button{position:absolute;width:77%;height:16%;display:flex;align-items:center;border-bottom:1px solid color-mix(in srgb,var(--fc) 60%,transparent);padding:0 1.6cqw 0 .6cqw;font-size:min(1.15cqw,2.52cqh);text-align:left}
+#mtg .fb-chart button:after{content:'';position:absolute;right:-4px;bottom:-4px;height:8px;width:8px;border-radius:50%;background:currentColor}
+#mtg .fb-chart button:hover,#mtgFish footer button:hover{background:#1c2a3e}
+.fb-chart button span{color:#ebf2ff;min-width:0}
+.fb-axis{position:absolute;top:50%;left:0;width:100%;height:5px;transform:translateY(-50%);background:#92abc9}
+.fb-axis:after{content:'';position:absolute;right:-.6cqw;top:50%;transform:translateY(-50%);border:.66cqw solid transparent;border-left:1.55cqw solid #92abc9;border-right:0}
+.fb-total{position:absolute;right:0;top:51%;transform:translateY(-50%);width:15%;text-align:center;font-size:1.1cqw;color:#a7b7cb}
+.fb-total strong{color:white;font-size:1.45cqw}
+#mtgFish .fb-total b{display:block;font-size:3.3cqw;color:#fff;margin:.2em auto 0}
+#mtgFish footer{height:7%;bottom:0;border-top:1px solid #243143;justify-content:center}
+#mtgFish footer button{color:#ffcb81;padding:0 1em}
+#mtgFish footer b{margin-left:.6em}
+#mtgFish dialog{background:#111c2c;color:white;border:1px solid #354660;border-radius:16px;width:min(850px,80vw);padding:0;font-size:clamp(16px,1.3vw,27px);margin:auto}
+#mtgFish dialog::backdrop{background:#020611bb}
+#mtgFish dialog header{display:flex;align-items:center;gap:1em;background:#1c2b40;padding:1em}
+#mtgFish dialog div{max-height:60vh;overflow:auto;scrollbar-width:thin}
+#mtgFish article{padding:1em;border-bottom:1px solid #354660}
+#mtgFish article b{float:right;color:#69dfc8}
+#mtgFish article strong{display:inline}
+#mtgFish article p{margin:.4em 0 0;color:#bfd0e6;overflow-wrap:anywhere}
+
+#mtg.fb-history #mtgSub {visibility:hidden}
+#mtg.fb-history #mtgScope button.on{visibility:visible;background:none!important;color:var(--ink3)!important;box-shadow:none}
+.fb-controls{position:absolute;top:0;left:2%;right:2%;height:7%;display:flex;align-items:center;gap:.55cqw;font-size:1cqw;color:#b8c9dc}
+.fb-controls div{display:flex;align-items:center;overflow-x:auto;gap:.2cqw}
+#mtg .fb-controls button,.fb-controls input,.fb-controls select,.fb-controls label{white-space:nowrap;font:inherit;background:#131f31;border:1px solid #293b50;border-radius:.43em;padding:.29em .6em;color:#dce8f7;cursor:pointer;color-scheme:dark}
+#mtg .fb-controls button[aria-pressed=true]{background:#183e49;border-color:#368586;color:#8ff1e1}
+.fb-controls label{margin-left:auto;color:#98b7d7}
+#mtgFish .fb-title{top:7%;height:7%;font-size:1.06cqw}
+.fb-title h2{font-size:1.45cqw}
+#mtgFish .fb-chart{top:15%}
+#mtgFish .fb-total{top:53.5%}
+.fb-delta{font:600 1cqw var(--num);white-space:nowrap;color:#adbed3}
+.fb-delta.more{color:#ff9996}
+.fb-delta.less,.fb-note{color:#65dabf}
+.fb-total i{display:block;margin:.7em auto;font-size:1.25cqw}
+.fb-empty{position:absolute;inset:20% 0 10%;display:grid;place-items:center;color:#b8c9dc;font-size:1.5cqw}
+.fb-history .fb-chart header{font-size:1.3cqw;gap:.62cqw}
+.fb-history .fb-chart header span{min-width:0}
+.fb-history .fb-chart header em{font-size:1cqw}
+.fb-history .fb-chart header b{font-size:1.27em!important}
+#mtgFish article .fb-note{font-size:.85em}

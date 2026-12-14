@@ -156,11 +156,11 @@
         '<div class="mtg-seg" id="mtgArea">' + GROUPS.map(function (g) { return '<button data-v="' + g[1][0] + '">' + g[0] + '</button>'; }).join("") + '</div>' +
         '<div class="mtg-seg mtg-seg2" id="mtgArea2" hidden></div>' +
         '<div class="mtg-seg" id="mtgScope"><button data-v="win" data-mk="scopeWin"></button><button data-v="all" data-mk="scopeAll"></button></div>' +
-        '<div class="mtg-seg" id="mtgLang"><button data-v="zh">中文</button><button data-v="th">ไทย</button></div>' +
+        '<button id="mtgFishBtn" aria-pressed="false"></button><div class="mtg-seg" id="mtgLang"><button data-v="zh">中文</button><button data-v="th">ไทย</button></div>' +
         '<span class="mtg-fresh" id="mtgFresh"><i></i><span></span></span><span class="mtg-clock" id="mtgClock"></span>' +
       '</header>' +
       '<div class="mtg-banner" id="mtgBanner"></div>' +
-      '<div class="mtg-body">' +
+      '<div id="mtgFish" hidden></div><div class="mtg-body">' +
         '<section class="mtg-box mtg-strip"><div class="mtg-h"><h2 data-mk="hourly"></h2><span class="sp"></span><div class="mtg-lg">' +
           '<span><i style="background:linear-gradient(90deg,#3b7cf0,#6aa4ff)"></i><span data-mk="lgA"></span></span>' +
           '<span><i style="background:var(--track)"></i><span data-mk="lgP"></span></span>' +
@@ -171,17 +171,20 @@
         '<section class="mtg-box mi-box"><div class="mw" id="mtgWkL"></div><div class="mtg-h"><h2 data-mk="ngT"></h2><span class="sp"></span><span class="tot r" id="mtgNgTot"></span></div><div class="mtg-items mn-list" id="mtgNg"></div></section>' +
       '</div>';
     document.body.appendChild(el);
+    $("mtgFish").addEventListener("close", function () { if (isOpen()) render(); }, true);
     el.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
       if (b.id === "mtgBack") return closeMeeting();
       var p = b.parentNode && b.parentNode.id;
       if (p === "mtgArea" || p === "mtgArea2") { location.hash = b.dataset.v === "PRO2" ? "meeting" : "meeting/" + b.dataset.v; return; }
-      if (p === "mtgLang") { st.lang = b.dataset.v; ls("mtg_lang", st.lang); }
-      else if (p === "mtgScope") { st.scope = b.dataset.v; ls("mtg_scope", st.scope); }
+      if (b.id === "mtgFishBtn") st.fish = !st.fish;
+      else if (p === "mtgLang") { st.lang = b.dataset.v; ls("mtg_lang", st.lang); }
+      else if (p === "mtgScope") { if ($("mtgFish").f) $("mtgFish").f.mode = "live"; st.scope = b.dataset.v; ls("mtg_scope", st.scope); }
       else return;
       render();
     });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOpen()) closeMeeting(); });
+    document.addEventListener("keydown", function (e) { if (e.key !== "Escape" || !isOpen() || $("mtgFish").querySelector("dialog[open]")) return;
+      if (st.fish) { st.fish = false; render(); } else closeMeeting(); });
     if (window.ResizeObserver) {
       var rq = 0;
       new ResizeObserver(function () { clearTimeout(rq); rq = setTimeout(function () { if (isOpen()) render(); }, 80); }).observe(el);
@@ -312,6 +315,8 @@
 
   function render() {
     if (!$("mtg")) return;
+    // Keep the open detail snapshot stable while polling. Redraw on close.
+    if ($("mtgFish").querySelector("dialog[open]")) return;
     $("mtg").classList.toggle("no-ng", !!(AREAS[st.area] || {}).noNg);   // 2026-12-03 创始人：PRO4 不要 NG 栏，整排给问题卡
     document.querySelectorAll("#mtg [data-mk]").forEach(function (el) { el.textContent = t(el.getAttribute("data-mk")); });
     document.querySelectorAll("#mtgLang button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === st.lang); });
@@ -326,9 +331,21 @@
     $("mtgBanner").textContent = st.err ? t("fail") : t("stale");
     $("mtgBanner").classList.toggle("show", !!(d && (stale || st.err)));
     var hours = d ? arr(d.hours) : [], win = d ? windowHours(d) : [], scopeH = st.scope === "win" && win.length ? win : hours;
-    renderStrip(d && st.scope === "win" ? scopeH : null);
+    var fish = $("mtgFish"), fb = $("mtgFishBtn"), cn = st.lang === "zh";
+    fb.textContent = st.fish ? (cn ? "← 会议总览" : "← ภาพรวม") : (cn ? "LOSS 鱼骨图" : "ผังก้างปลา LOSS");
+    fb.setAttribute("aria-pressed", String(!!st.fish));
+    fish.hidden = !st.fish;
+    $("mtg").classList.toggle("fish-on", !!st.fish);
+    if (!st.fish) $("mtg").classList.remove("fb-history");
+    if (!d) { $("mtgSub").textContent = ""; fish.textContent = t(st.err ? "fail" : "loading"); fish._last = null; }
+    if (!st.fish) renderStrip(d && st.scope === "win" ? scopeH : null);
     if (!d) return;
     $("mtgSub").innerHTML = AREAS[st.area].sub + " · " + esc(String(d.date).slice(5).replace("-", "/")) + " " + t(d.shift === "NIGHT" ? "night" : "day") + ' · <b class="n">' + winLabel(scopeH) + "</b>";
+    if (st.fish) {
+      $("mtgWk").hidden = true;
+      window.drawMeetingFish(fish, { source:d, lines:arr(d.lines).map(l => ({ ...l, h:arr(l.h) })), probs:arr(d.probs) }, scopeH, st.lang, esc, render);
+      return;
+    }
     var S = summarize(d, scopeH);
 
     /* DM 第 148 轮 本周 vs 上周：顶栏 本周达成 ↑↓ 几个点（和上周同一时刻比，悬浮看上周数）；升级问题栏上方 LOSS 最大的 3 个原因 上周 → 本周 */
@@ -419,8 +436,18 @@
   function sync() {
     build();
     var a = areaOfHash(), on = !!a, el = $("mtg");
+    if (a && a !== st.area) $("mtgFish").querySelector("dialog[open]")?.close();
     if (a && a !== st.area) { st.area = a; pick(); if (!st.data[a]) load(); if (!el.hidden) { render(); return; } }
     if (el.hidden === !on) { if (on) render(); return; }
+    if (!on) $("mtgFish").querySelector("dialog[open]")?.close();
+    if (!on) {
+      st.fish = false;
+      // Clear locally imported records when leaving the meeting on a shared screen.
+      const root = $("mtgFish");
+      root.replaceChildren();
+      root.onclick = root.onchange = null;
+      root.csv = root._csv = root._data = root._last = root.area = root.f = null;
+    }
     el.hidden = !on;
     document.body.classList.toggle("mtg-on", on);
     if (on) { render(); requestAnimationFrame(render); }

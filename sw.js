@@ -1,8 +1,11 @@
 /* PDTIII 看板 Service Worker — 离线壳: 缓存页面自身, 数据仍走 Firebase 实时网络 */
-var CACHE = 'pdtiii-shell-v47'; // 第 226 轮 · 看板操作与读数反馈
+var CACHE = 'pdtiii-shell-v48'; // DM meeting · LOSS 4M
 var CORE = [
   './',
   './index.html',
+  './meeting.css?v=20261214f',
+  './meeting-fish.js?v=20261214f',
+  './meeting.js?v=20261214f',
   './motion/base.css?v=226',
   './motion/digits.js?v=226',
   './manifest.webmanifest',
