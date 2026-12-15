@@ -1968,7 +1968,8 @@ function effPill(l) {
   return v === "-" ? v : '<span class="ep">' + v + '</span>';
 }
 function hbarHtml(l) {
-  if (l.planOnly) return t("noData");
+  if (l.planOnly && l.priorReading) return lang === "zh" ? "上次读数" : "Last reading";
+  if (l.planOnly) return l.snapshotTime ? l.snapshotTime + (lang === "zh" ? " 分时记录" : " snapshot") : t("noData");
   const plan = Number(l.plan) || 0;
   const act = Number(l.actual) || 0;
   const aw = plan > 0 ? Math.max(0, Math.min(100, act / plan * 100)) : 0;
@@ -1996,10 +1997,12 @@ function renderTable() {
   const { main, other } = splitLines();
   const viewSrc = wsSel ? wsLinesOf(wsSel) : main;
   let view = sortLines(viewSrc);
-  if (state.finalCPlanOnly != null && (!wsSel || wsSel === "PRO2F" || wsSel === "ALL")) {
-    let row = view.find(l => normName(l.name) === "finalcline");
-    if (!row) { row = makeMissingLine("Final C line"); view.push(row); }
-    if (row.noData) Object.assign(row, {plan:state.finalCPlanOnly, actual:null, cb:null, planOnly:true});
+  if (!wsSel || wsSel === "PRO2F" || wsSel === "ALL") {
+    const fallback = finalCNightDisplay();
+    if (fallback) {
+      view = view.filter(l => normName(l.name) !== "finalcline");
+      view.push(fallback);
+    }
   }
   // ★ 2026-10-29 全部线体视图 → 紧凑行样式(39条一屏铺满)
   try { const _mt = document.getElementById("mainTable"); if (_mt) { _mt.classList.toggle("all-lines", wsSel === "ALL"); _mt.classList.toggle("roomy", wsSel !== "ALL" && view.length <= 10); } } catch (e) {}
@@ -3119,7 +3122,32 @@ function isOtNow(mins) {
 }
 
 // ═══════════════════════════════════════════════════════════
-// 唯一手动规则：曼谷夜班 Final C 跟随 Final B。只改本轮看板内存，保留 C 自己的产出。
+// 夜班实时记录缺失时只展示本生产日、已经到点的原始凌晨累计。
+// 前半夜自录数据可能是白班残留，不参与回退。快照不进入实时 KPI 或归档。
+function finalCNightDisplay() {
+  const sc = shiftOfNow();
+  if (sc.start !== NIGHT_START) return null;
+  const c = state.lines.find(l => normName(l.name) === "finalcline");
+  if (c && !c.carryOver && !c.stalled && c.status !== "STALLED" && !/-1$/.test(c.time || "")) return null;
+  let last = null;
+  for (const p of hourlyArrOf("Final C line") || []) {
+    if (p.d !== sc.daily || ![30,130,230,330,430,530,630,750].includes(+p.h)) continue;
+    const m = snapMins(p);
+    if (1440 + m > sc.nowM || (last && last.m >= m)) continue;
+    if (p.actual == null || p.actual === "" || !Number.isInteger(+p.actual) || +p.actual < 0 || +p.actual > 10000) continue;
+    const time = String(+p.h).padStart(4, "0");
+    last = {m, actual:+p.actual, time:time.slice(0,2) + ":" + time.slice(2)};
+  }
+  if (!last && !c && state.finalCPlanOnly == null) return null;
+  // 确属本班的停更读数可能比整点记录更新，避免把累计数倒退。
+  const useLast = c && !c.carryOver && /-2$/.test(c.time || "") &&
+                  Number.isInteger(c.actual) && c.actual > (last ? last.actual : 0) && c.actual <= 10000;
+  const plan = c ? c.plan : state.finalCPlanOnly;
+  return {name:"Final C line", plan, actual:useLast ? c.actual : (last ? last.actual : null), priorReading:useLast, snapshotTime:last && last.time,
+          cb:null, eff:null, planOnly:true, noData:true, status:"OFF"};
+}
+
+// 唯一手动规则：曼谷夜班 Final C 跟随 Final B。保留 C 自己的产出。
 function applyFinalCNightPlan() {
   state.finalCPlanOnly = null;
   const sc = shiftOfNow();
@@ -5857,7 +5885,7 @@ if (typeof isStalled !== "function" ) {
   location.reload();
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('./sw.js?v=20261216fc').catch(function () {});
+  navigator.serviceWorker.register('./sw.js?v=20261216fc2').catch(function () {});
 }
 </script>
 <!-- SQDIP module is integrated but intentionally has no visible entry. -->
