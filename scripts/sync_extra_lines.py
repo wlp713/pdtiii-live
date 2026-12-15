@@ -15,6 +15,7 @@ Firebase pdtiii.json 里根本没有这条线 → 看板 PRO1 少一条在产线
 import argparse
 import datetime
 import json
+import math
 import os
 import sys
 import urllib.request
@@ -50,17 +51,18 @@ def load_db_config():
     return cfg
 
 
-def fetch_rows(cfg, like):
+def fetch_rows(cfg, like, *, recent=False):
     conn = pymysql.connect(host=cfg['host'], port=cfg['port'], user=cfg['user'],
                            password=cfg['password'], database=cfg['db'],
                            charset=cfg.get('charset', 'utf8mb4'), connect_timeout=8)
     try:
         cur = conn.cursor()
+        start = 'NOW() - INTERVAL 3 MINUTE' if recent else 'CURDATE()'
         cur.execute(
             """SELECT PDT_NAME, TIME_STAMP, PLAN, ACTUAL, DIFF, NG, EFF_STR, SH_IX, MODEL_DPLAN
                FROM pdt_data
-               WHERE PDT_NAME LIKE %s AND TIME_STAMP >= CURDATE() AND TIME_STAMP <= NOW()
-               ORDER BY TIME_STAMP""", (like,))
+               WHERE PDT_NAME LIKE %s AND TIME_STAMP >= {} AND TIME_STAMP <= NOW()
+               ORDER BY TIME_STAMP""".format(start), (like,))
         rows = cur.fetchall()
         cur.close()
     finally:
@@ -68,15 +70,22 @@ def fetch_rows(cfg, like):
     return rows
 
 
+def final_c_night(name, ts):
+    return (''.join((name or '').lower().split()) == 'finalcline' and
+            (ts.hour * 60 + ts.minute >= 1230 or ts.hour < 8))
+
+
 def valid(row):
-    _, ts, plan, actual, diff, ng, eff, sh, dplan = row
+    name, ts, plan, actual, diff, ng, eff, sh, dplan = row
     try:
         plan = float(plan or 0)
         actual = float(actual or 0)
     except (TypeError, ValueError):
         return False
-    if actual < 0 or actual > 100000 or plan < 0 or plan > 50000:
+    if not (0 <= actual <= 100000 and 0 <= plan <= 50000):
         return False      # MES 偶发 -16777214 这类错误哨兵值
+    if final_c_night(name, ts):
+        return row[3] is not None and actual.is_integer()
     try:
         e = float(eff) if eff else 0.0
     except (TypeError, ValueError):
@@ -96,6 +105,8 @@ def build(display_name, rows):
     try:
         eff_v = round(float(eff), 1) if eff else 0.0
     except (TypeError, ValueError):
+        eff_v = 0.0
+    if not math.isfinite(eff_v):
         eff_v = 0.0
     now = datetime.datetime.now()
     age_min = (now - ts).total_seconds() / 60.0
@@ -135,6 +146,18 @@ def build(display_name, rows):
     return line, hourly
 
 
+def final_c_live(rows, now):
+    """只用最近三分钟内的 Final C 夜班原始行，不使用白班或整点桶。"""
+    fresh = [r for r in rows if final_c_night(r[0], r[1]) and str(r[7]) == '2'
+             and 0 <= (now - r[1]).total_seconds() <= 180 and valid(r)]
+    if not fresh or not final_c_night('Final C line', now):
+        return None
+    row = max(fresh, key=lambda r: r[1])
+    line, _ = build('Final C line', [row])
+    line['sampleAt'] = row[1].strftime('%Y-%m-%d %H:%M:%S')
+    return line
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry', action='store_true', help='只打印, 不写 Firebase')
@@ -154,6 +177,15 @@ def main():
                 hourly[display_name] = buckets
         except Exception as exc:                      # 单条线失败不影响其他线
             errors.append('%s: %s' % (display_name, exc))
+
+    if final_c_night('Final C line', datetime.datetime.now()):
+        try:
+            rows = fetch_rows(cfg, 'Final%C%line%', recent=True)
+            current = final_c_live(rows, datetime.datetime.now())
+            if current:
+                lines.append(current)
+        except Exception as exc:
+            errors.append('Final C: %s' % type(exc).__name__)
 
     if not lines:
         print('[%s] 没有可推送的线体: %s' % (datetime.datetime.now().strftime('%F %T'), '; '.join(errors)))
