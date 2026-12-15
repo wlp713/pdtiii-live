@@ -1,5 +1,5 @@
 /* PDTIII 看板 Service Worker — 离线壳: 缓存页面自身, 数据仍走 Firebase 实时网络 */
-var CACHE = 'pdtiii-shell-v49'; // DM meeting · LOSS 4M
+var CACHE = 'pdtiii-shell-v50'; // Final C night plan
 var CORE = [
   './',
   './index.html',

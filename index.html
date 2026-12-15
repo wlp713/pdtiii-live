@@ -1968,6 +1968,7 @@ function effPill(l) {
   return v === "-" ? v : '<span class="ep">' + v + '</span>';
 }
 function hbarHtml(l) {
+  if (l.planOnly) return t("noData");
   const plan = Number(l.plan) || 0;
   const act = Number(l.actual) || 0;
   const aw = plan > 0 ? Math.max(0, Math.min(100, act / plan * 100)) : 0;
@@ -1995,6 +1996,11 @@ function renderTable() {
   const { main, other } = splitLines();
   const viewSrc = wsSel ? wsLinesOf(wsSel) : main;
   let view = sortLines(viewSrc);
+  if (state.finalCPlanOnly != null && (!wsSel || wsSel === "PRO2F" || wsSel === "ALL")) {
+    let row = view.find(l => normName(l.name) === "finalcline");
+    if (!row) { row = makeMissingLine("Final C line"); view.push(row); }
+    if (row.noData) Object.assign(row, {plan:state.finalCPlanOnly, actual:null, cb:null, planOnly:true});
+  }
   // ★ 2026-10-29 全部线体视图 → 紧凑行样式(39条一屏铺满)
   try { const _mt = document.getElementById("mainTable"); if (_mt) { _mt.classList.toggle("all-lines", wsSel === "ALL"); _mt.classList.toggle("roomy", wsSel !== "ALL" && view.length <= 10); } } catch (e) {}
   const tb = document.querySelector("#mainTable tbody");
@@ -2045,7 +2051,7 @@ function renderTable() {
         fmt(l.plan),
         fmt(l.cb),
         effPill(l),
-        isIdle(l) ? "—" : uphTxt(l, now)
+        l.planOnly || isIdle(l) ? "—" : uphTxt(l, now)
       ];
       const clses = ["rank", "line-name " + lineNameCls(l), "bar-cell", actClass(l.eff), "col-plan", signClass(l.cb), effClass(l.eff), "uph-cell"];
       Array.from(tr.cells).forEach(function (td, ci) {
@@ -2092,7 +2098,7 @@ function renderTable() {
           `<td class="col-plan">${fmt(l.plan)}</td>` +
           `<td class="${signClass(l.cb)}">${fmt(l.cb)}</td>` +
           `<td class="${effClass(l.eff)}">${effPill(l)}</td>` +
-          `<td class="uph-cell">${isIdle(l) ? "—" : uphTxt(l, now)}</td>`;
+          `<td class="uph-cell">${l.planOnly || isIdle(l) ? "—" : uphTxt(l, now)}</td>`;
         frag.appendChild(tr);
       });
       // 移除不再显示的旧行(留在 tb 里但不在 view 集合) — ★2026-09-10: !k(无 data-line 的 PRO2R 残留/subhead)也删, 修复切车间不刷新
@@ -3052,7 +3058,6 @@ function segsOf(name, curActual, curPlan, curTarget) {
     //   开班 = 新班从 0 重新累计, 段1 目标应 = 实时累计目标(即 Plan 列), 实际同理。
     const first = (k === 0);
     const off = postMid ? -1 : 0;
-    // ★ 2026-10-19 用户要求: 取消一切前端「手动目标」覆盖, 目标/计划一律跟随数据库(数据端)。
     //   小时图段目标 = 数据端 plan 桶(valueAt), 进行中段 = 实时累计 plan(数据端 lines.plan)。
     const a0 = first ? 0 : valueAt(name, t0, false, off);
     const a1 = (t1 > cmpMins) ? (Number(curActual) || 0) : valueAt(name, t1, false, off);
@@ -3114,10 +3119,40 @@ function isOtNow(mins) {
 }
 
 // ═══════════════════════════════════════════════════════════
-// ★ 2026-10-19 用户要求: 已删除全部前端「手动目标」覆盖实现
-//   (PRO1 五线按班次目标 FL1600/无夜班·WL1600/1600·H1800/1800·F1600/400·S1600/400,
-//    Final C 3400 锚点, PRO4 Pin 3411+3589 合计 7000, 以及各分摊曲线全部移除)
-//   现在日目标与实时累计计划一律取数据库(数据端): lines.target / lines.plan / hourly 桶 plan。
+// 唯一手动规则：曼谷夜班 Final C 跟随 Final B。只改本轮看板内存，保留 C 自己的产出。
+function applyFinalCNightPlan() {
+  state.finalCPlanOnly = null;
+  const sc = shiftOfNow();
+  if (sc.start !== NIGHT_START) return;
+  const find = key => state.lines.find(l => normName(l.name) === key);
+  const b = find("finalbline"), c = find("finalcline");
+  const valid = v => v != null && v !== "" && Number.isFinite(+v) && +v >= 0;
+  if (!b || b.stalled || b.status === "STALLED" || b.carryOver || !valid(b.plan) ||
+      /-1$/.test(b.time || "") || staleShiftStart(b.name, true, sc.nowM, b.plan)) return;
+
+  // 只匹配同一生产日、同一夜班时刻。缺少边界时不补造实际值。
+  const buckets = name => hourlyArrOf(name) || [];
+  const plans = new Map();
+  for (const p of buckets(b.name)) {
+    const m = snapMins(p);
+    if (p.d === sc.daily && (m >= NIGHT_START || m < NIGHT_END) && valid(p.plan))
+      plans.set(m, +p.plan);
+  }
+  for (const p of buckets("Final C line")) {
+    const m = snapMins(p);
+    if (p.d === sc.daily && plans.has(m)) p.plan = plans.get(m);
+  }
+
+  if (!c) {
+    // 仅供表格展示，不加入 KPI、小时采样或夜班归档。
+    state.finalCPlanOnly = +b.plan;
+    return;
+  }
+  c.plan = +b.plan;
+  if (valid(b.target)) c.target = +b.target;
+  c.cb = valid(c.actual) ? +c.actual - c.plan : null;
+  c.eff = valid(c.actual) && c.plan > 0 ? Math.round(+c.actual * 1000 / c.plan) / 10 : null;
+}
 
 function drawStacked(ctx, cx, bw, segs, total, maxV, ch, padT, color, key) {
   // ★ 2026-09-03 v6.2 灵活缩放基准: 段高骨架按该段 actual/plan 的较大者定位(而非只按 plan)。
@@ -3982,8 +4017,6 @@ async function refresh() {
     });
     // ★ 2026-10-16 线体改名: 电机 AC 线 → Motor FL (入口统一改键)
     state.lines = [...dedupMap.values()].map(l => { l.name = aliasName(l.name); return l; });
-    // ★ 2026-10-19 用户要求: 取消手动目标覆盖 — target/plan/eff/cb 全部使用数据库(数据端)原始值。
-    //   前端不再改写任何目标; 若目标/计划有问题, 应在数据端修正, 而不是前端遮罩。
     state.hourly = aliasMapKeys(d.hourly || {});
     // ★ 2026-11-04: 合并补充线体(主源没有但确实在产的线, 如 Motor FL CL)
     try { await mergeExtraLines(); } catch (e) { console.warn("[extra] merge", e); }
@@ -3997,6 +4030,7 @@ async function refresh() {
     // ★ 2026-09-03 v6.3: 停用 sampleNow 本地采样 — 段计算已不读它(见 valueAt)。
     //   每个浏览器各自攒采样 → 同一 Firebase 数据不同浏览器差分出不同段值, 正是"小时图依赖浏览器"的根源。
     // sampleNow();
+    applyFinalCNightPlan();
     maybeSnapFirstHour(); // ★ v5.29 首小时快照自动定格: 首小时结束后记当天该班次达成率(幂等)
     // ★ 连接状态: 按数据新鲜度判断 — updatedAt 距现在 ≤90s=已连接; ≤5min=延迟; >5min/无=断线
     //   ⚠️ data.json 的 updatedAt 是字符串 "YYYY-MM-DD HH:MM:SS", 必须先转时间戳再相减
@@ -5823,7 +5857,7 @@ if (typeof isStalled !== "function" ) {
   location.reload();
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('./sw.js?v=20261112seg').catch(function () {});
+  navigator.serviceWorker.register('./sw.js?v=20261216fc').catch(function () {});
 }
 </script>
 <!-- SQDIP module is integrated but intentionally has no visible entry. -->
