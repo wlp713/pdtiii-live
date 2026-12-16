@@ -31,13 +31,13 @@
   function lk(n) { return normName(String(n || "").replace(/c-?shft/gi, "cshaft")); }   // 看板里有错拼 C-Shft Pin B
   function areaOfHash() { var m = /^#meeting(?:\/(\w+))?$/.exec(location.hash); return m ? (AREAS[(m[1] || "").toUpperCase()] ? m[1].toUpperCase() : "PRO2") : null; }
   var T = {
-    zh: { title: "DM meeting", back: "看板", scopeWin: "本次检讨", scopeAll: "全班", hourly: "每小时产出",
+    zh: { title: "DM meeting", back: "看板", scopeWin: "本次检讨", scopeAll: "全班", hourly: "每小时产出", leads: "作业长 · DM 登录",
       probs: "问题点", issues: "升级问题", day: "白班", night: "夜班", loss: "LOSS", unexp: "未说明",
       lgA: "实际", lgP: "计划", lgGap: "欠产", lgOver: "超产", deptT: "LOSS 责任部门",
       noLoss: "无 LOSS", noIss: "没有未关闭的问题", ngT: "NG", noNg: "本班没有 NG", ngRate: "不良率", moreNg: "另 {n} 类", gapTx: "未填原因", more: "另 {n} 条", moreQ: "{q} 台",
       upd: "更新", stale: "检讨会数据超过 5 分钟没更新，请检查网络或 DM 后台", loading: "正在读取…", fail: "读取失败，30 秒后自动重试",
       open: "待接单", doing: "处理中", verify: "待确认", over: "超时", min: "分钟", hr: "小时", day0: "天", rate: "达成", hrsFmt: "{h} 点", wk: "本周", wkVs: "上周同期", wkLoss: "LOSS 本周 · 上周" },
-    th: { title: "DM meeting", back: "บอร์ด", scopeWin: "รอบนี้", scopeAll: "ทั้งกะ", hourly: "ยอดผลิตรายชั่วโมง",
+    th: { title: "DM meeting", back: "บอร์ด", scopeWin: "รอบนี้", scopeAll: "ทั้งกะ", hourly: "ยอดผลิตรายชั่วโมง", leads: "หัวหน้าไลน์ · เข้าสู่ระบบ DM",
       probs: "ปัญหา", issues: "ปัญหาที่ยกระดับ", day: "กะเช้า", night: "กะดึก", loss: "LOSS", unexp: "ยังไม่ระบุ",
       lgA: "จริง", lgP: "แผน", lgGap: "ขาด", lgOver: "เกิน", deptT: "LOSS ตามหน่วยงาน",
       noLoss: "ไม่มี LOSS", noIss: "ไม่มีปัญหาค้าง", ngT: "NG", noNg: "กะนี้ไม่มี NG", ngRate: "อัตราเสีย", moreNg: "อีก {n} ประเภท", gapTx: "ยังไม่ระบุสาเหตุ", more: "อีก {n} รายการ", moreQ: "{q} เครื่อง",
@@ -161,7 +161,7 @@
       '</header>' +
       '<div class="mtg-banner" id="mtgBanner"></div>' +
       '<div id="mtgFish" hidden></div><div class="mtg-body">' +
-        '<section class="mtg-box mtg-strip"><div class="mtg-h"><h2 data-mk="hourly"></h2><span class="sp"></span><div class="mtg-lg">' +
+        '<section class="mtg-box mtg-strip"><div class="mtg-h"><h2 data-mk="hourly"></h2><a class="dm-access" id="mtgAccess" data-mk="leads"></a><span class="sp"></span><div class="mtg-lg">' +
           '<span><i style="background:linear-gradient(90deg,#3b7cf0,#6aa4ff)"></i><span data-mk="lgA"></span></span>' +
           '<span><i style="background:var(--track)"></i><span data-mk="lgP"></span></span>' +
           '<span><i style="background:var(--hatch-red)"></i><span data-mk="lgGap"></span></span>' +
@@ -231,7 +231,7 @@
       var liveS = null, liveHr = null;   // 看板正在走的段，及它属于哪个整点
       table.forEach(function (sg, i) { var s = segAt(i); if (s && s.live && sg[0] <= cmp) { liveS = s; liveHr = Math.floor(sg[0] / 60) % 24; } });
       var dmH = dmBy[lk(l.name)] || {};
-      html += '<span class="ms-ln">' + esc(short(l.name)) + '</span>';
+      html += '<span class="ms-ln" data-line="' + esc(l.name) + '"><span>' + esc(short(l.name)) + '</span></span>';
       cols.forEach(function (c) {
         var s;
         if (!dmOn) { s = segAt(c.i); if (s && c.t0 > cmp) s = null; }
@@ -261,6 +261,9 @@
     });
     fireSeen = fireNow;
     box.innerHTML = '<div class="ms-grid' + (rowsHtml.length > 4 ? " dense" : "") + '" style="grid-template-columns:minmax(var(--lbl),max-content) repeat(' + cols.length + ',minmax(0,1fr));grid-template-rows:auto repeat(' + Math.max(1, rowsHtml.length) + ',minmax(0,1fr))">' + head + rowsHtml.join("") + '</div>';
+    box.dataset.shift = st.d?.shift || "";
+    box.dataset.date = st.d?.date || "";
+    window.dmLineLeads?.paint(box);
     fitStrip(box);
   }
   /* DM 第 173 轮 横条自适应：线多（PRO4 C-Shaft 6 条）时每行变矮，差异数字会压到上一行的条上。
@@ -315,6 +318,7 @@
 
   function render() {
     if (!$("mtg")) return;
+    $("mtgAccess").href = "https://dm111-e8a7d.web.app/#/board/pc/meeting-" + st.area;
     // Keep the open detail snapshot stable while polling. Redraw on close.
     if ($("mtgFish").querySelector("dialog[open]")) return;
     $("mtg").classList.toggle("no-ng", !!(AREAS[st.area] || {}).noNg);   // 2026-12-03 创始人：PRO4 不要 NG 栏，整排给问题卡

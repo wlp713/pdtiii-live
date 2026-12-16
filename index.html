@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="PDTIII看板">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="meeting.css?v=20261214h">
+<link rel="stylesheet" href="meeting.css?v=20261216leads">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>
@@ -1148,6 +1148,7 @@
     <h1><span data-i18n="boardTitle">生产实时看板</span> <span id="periodLabel" class="period-label"></span></h1>
   </div>
   <div class="header-right">
+    <a class="btn dm-access" href="https://dm111-e8a7d.web.app/#/board/pc" data-i18n="dmLeads">作业长登录</a>
     <button class="btn" id="langBtn" title="Switch language">EN</button>
     <span class="conn-status" id="connStatus" data-i18n="connConnecting"><span class="dot"></span> 连接中…</span>
     <span class="clock" id="clock"></span>
@@ -1373,7 +1374,7 @@ const I18N = {
     kpiMotor: "Motor 产量", kpiMotorSub: "Motor H/S/F/WL 合计",
     kpiWsOutLbl: "车间累计产出", kpiWsOutSub: "全部线体 · 今日累计", kpiWsPlanLbl: "车间计划量", kpiWsPlanSub: "全部线体 · 今日计划",
     kpiWsEffSub: "车间线体·计划量加权",
-    panelMainTitle: "主要线体 · 产出对比", otherLines: "其他线体",
+    panelMainTitle: "主要线体 · 产出对比", otherLines: "其他线体", dmLeads: "作业长 · DM 登录",
     thLine: "线体", thOutput: "进度", thAct: "实际", thPlanCol: "计划", thDiff: "差异", thRate: "达成率%", thStatus: "状态",
     panelChartTitle: "每小时产出",
     lgActual: "实际", lgPlan: "计划", hourlyOut: "小时产出",
@@ -1415,7 +1416,7 @@ const I18N = {
     kpiMotor: "Motor Output", kpiMotorSub: "Motor H/S/F/WL total",
     kpiWsOutLbl: "WS Output", kpiWsOutSub: "All lines · cum.", kpiWsPlanLbl: "WS Plan", kpiWsPlanSub: "All lines · plan",
     kpiWsEffSub: "WS lines weighted",
-    panelMainTitle: "Main Lines · Output vs Plan", otherLines: "Other Lines",
+    panelMainTitle: "Main Lines · Output vs Plan", otherLines: "Other Lines", dmLeads: "Leads · DM login",
     thLine: "Line", thOutput: "Progress", thAct: "Actual", thPlanCol: "Plan", thDiff: "Diff", thRate: "Rate%", thStatus: "Status",
     panelChartTitle: "Hourly Output",
     lgActual: "Actual", lgPlan: "Plan (Live)", hourlyOut: "Hourly",
@@ -2067,7 +2068,7 @@ function renderTable() {
       const dot = (isPlannedOff(l) || isBreakdown(l) || isStalled(l) || isNoRun(l)) ? '<span class="stall-dot"></span>' : "";
       const htmls = [
         '<span class="rk">' + (idx + 1) + '</span>',
-        dot + displayName(l.name).trim(),
+        '<span class="line-title">' + dot + displayName(l.name).trim() + '</span>',
         hbarHtml(l),
         fmt(l.actual),
         fmt(l.plan),
@@ -2079,6 +2080,7 @@ function renderTable() {
       Array.from(tr.cells).forEach(function (td, ci) {
         if (ci >= 8) return;
         if (td.className !== clses[ci]) td.className = clses[ci];
+        if (ci === 1 && td.firstElementChild?.outerHTML === htmls[ci]) return;
         if (td.innerHTML !== htmls[ci]) td.innerHTML = htmls[ci];
       });
     });
@@ -2114,7 +2116,7 @@ function renderTable() {
         const dot = (isPlannedOff(l) || isBreakdown(l) || isStalled(l) || isNoRun(l)) ? '<span class="stall-dot"></span>' : "";
         tr.innerHTML =
           `<td class="rank"><span class="rk">${idx + 1}</span></td>` +
-          `<td class="line-name ${lineNameCls(l)}">${dot}${displayName(l.name).trim()}</td>` +
+          `<td class="line-name ${lineNameCls(l)}"><span class="line-title">${dot}${displayName(l.name).trim()}</span></td>` +
           `<td class="bar-cell">${hbarHtml(l)}</td>` +
           `<td class="${actClass(l.eff)}">${fmt(l.actual)}</td>` +
           `<td class="col-plan">${fmt(l.plan)}</td>` +
@@ -2141,6 +2143,7 @@ function renderTable() {
   try { updateChartWsLabel(wsSel, view); } catch (e) {}
   // ★ 2026-09-04 数据表行高自适应布满屏幕 (随面板高度/行数重新均分)
   //   行复用 diff 时行高已在 tr 上保留; 集合/顺序变化后需重算 → 由 fitMainTable 幂等跳过逻辑兜底
+  window.dmLineLeads?.paint(tb);
   try { fitLineNames(); } catch (e) {}
   try { scheduleFitMainTable(); } catch (e) {}
   // ★ 2026-09-04 返回当前列表视图(view)，右侧小时产出图跟随同一份线体(同源同排序)
@@ -2160,7 +2163,7 @@ function fitLineNames() {
     const cs = getComputedStyle(td);
     const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
     const z = td.getBoundingClientRect().width / (td.offsetWidth || 1) || 1;
-    const r = document.createRange(); r.selectNodeContents(td);
+    const r = document.createRange(); r.selectNodeContents(td.querySelector(".line-title") || td);
     return { fs: parseFloat(cs.fontSize) || 16, avail: td.clientWidth - pad - 2, need: r.getBoundingClientRect().width / z };  // 留 2px 余量
   }
   // 圆点/字距等固定宽度不随字号缩放 → 测-缩最多 6 轮; 每轮先统一测量再统一写入
@@ -5910,5 +5913,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 <!-- SQDIP module is integrated but intentionally has no visible entry. -->
 <script src="sqdip-panel.js?v=20261008sqdipsync1"></script>
 <script src="meeting-fish.js?v=20261214h"></script>
-<script src="meeting.js?v=20261214h"></script>
+<script src="line-leads.js?v=20261216leads"></script>
+<script src="meeting.js?v=20261216leads"></script>
 </html>

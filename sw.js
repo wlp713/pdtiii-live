@@ -1,11 +1,12 @@
 /* PDTIII 看板 Service Worker — 离线壳: 缓存页面自身, 数据仍走 Firebase 实时网络 */
-var CACHE = 'pdtiii-shell-v53'; // Final C live feed
+var CACHE = 'pdtiii-shell-v54';
 var CORE = [
   './',
   './index.html',
-  './meeting.css?v=20261214h',
+  './meeting.css?v=20261216leads',
+  './line-leads.js?v=20261216leads',
   './meeting-fish.js?v=20261214h',
-  './meeting.js?v=20261214h',
+  './meeting.js?v=20261216leads',
   './motion/base.css?v=226',
   './motion/digits.js?v=226',
   './manifest.webmanifest',
