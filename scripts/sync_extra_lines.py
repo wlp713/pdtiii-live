@@ -93,7 +93,7 @@ def valid(row):
     return e <= 150
 
 
-def build(display_name, rows):
+def build(display_name, rows, now=None):
     rows = [r for r in rows if valid(r)]
     if not rows:
         return None, None
@@ -108,7 +108,7 @@ def build(display_name, rows):
         eff_v = 0.0
     if not math.isfinite(eff_v):
         eff_v = 0.0
-    now = datetime.datetime.now()
+    now = now or datetime.datetime.now()
     age_min = (now - ts).total_seconds() / 60.0
     status = 'STALLED' if age_min > 3 else 'RUNNING'
     line = {
@@ -152,10 +152,77 @@ def final_c_live(rows, now):
              and 0 <= (now - r[1]).total_seconds() <= 180 and valid(r)]
     if not fresh or not final_c_night('Final C line', now):
         return None
-    row = max(fresh, key=lambda r: r[1])
-    line, _ = build('Final C line', [row])
+    # 20:30 同时有白班尾数和夜班清零行。只承认清零，避免把白班累计带到夜班。
+    row = max(fresh, key=lambda r: (r[1], -float(r[3]), -float(r[2] or 0)))
+    if (row[1].hour, row[1].minute) == (20, 30) and (row[2] or row[3]):
+        return None
+    line, _ = build('Final C line', [row], now)
     line['sampleAt'] = row[1].strftime('%Y-%m-%d %H:%M:%S')
     return line
+
+
+def night_boundaries(cfg, day, now):
+    """只读已结束的前半夜三个准确时点，不能用相邻分钟代替。"""
+    times = [datetime.datetime.combine(day, datetime.time(h, 30)) for h in (21, 22, 23)]
+    times = [t for t in times if now >= t + datetime.timedelta(minutes=2)]
+    if not times:
+        return {}
+    with pymysql.connect(host=cfg['host'], port=cfg['port'], user=cfg['user'],
+                         password=cfg['password'], database=cfg['db'], connect_timeout=6,
+                         read_timeout=8) as db, db.cursor() as cur:
+        cur.execute("""SELECT TIME_STAMP,PDT_NAME,PLAN,ACTUAL FROM pdt_data
+                       WHERE SH_IX=2 AND TIME_STAMP IN %s AND PDT_NAME LIKE %s""",
+                    (tuple(times), 'Final%'))
+        points = {}
+        for ts, name, plan, actual in cur:
+            k = ''.join(name.lower().split())
+            if k in ('finalbline', 'finalcline'):
+                points.setdefault((ts, k), set()).add(plan if k == 'finalbline' else actual)
+    result = {}
+    for ts in times:
+        b, c = (points.get((ts, key), set()) for key in ('finalbline', 'finalcline'))
+        if len(b) != 1 or len(c) != 1 or None in b or None in c:
+            continue
+        p, a = float(next(iter(b))), float(next(iter(c)))
+        if 0 < p <= 50000 and 0 <= a <= 100000 and a.is_integer():
+            result[ts.strftime('%H%M')] = {'p': p, 'a': int(a)}
+    return result
+
+
+def repair_night(cfg, day, now, dry=False):
+    """用 ETag 保护并发写，只纠正 Final C，绝不覆盖同批其他线。"""
+    points = night_boundaries(cfg, day, now)
+    changed = {}
+    for hh, point in points.items():
+        url = EXTRA_URL.rsplit('/', 1)[0] + '/pdtiii_night/' + day.isoformat() + '/' + hh + '.json'
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            rows = json.load(resp)
+        if not isinstance(rows, list) or not rows:
+            continue  # 不抢占整厂采样节点
+        matches = [i for i, r in enumerate(rows) if r and
+                   ''.join(r.get('n', '').lower().split()) == 'finalcline']
+        if len(matches) > 1:
+            continue
+        i = matches[0] if matches else len(rows)
+        old = rows[i] if i < len(rows) else None
+        new = {**(old or {'n': 'Final C line'}), **point}
+        if old == new:
+            continue
+        changed[hh] = (old, new)
+        if dry:
+            continue
+        child = url[:-5] + '/' + str(i) + '.json'
+        req = urllib.request.Request(child, headers={'X-Firebase-ETag': 'true'})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            etag = resp.headers.get('ETag')
+            if not etag or json.load(resp) != old:
+                raise RuntimeError('Night row changed')
+        update = urllib.request.Request(child, data=json.dumps(new, allow_nan=False).encode(),
+                                        method='PUT', headers={'if-match': etag, 'Content-Type': 'application/json'})
+        with urllib.request.urlopen(update, timeout=5) as resp:
+            if json.load(resp) != new:
+                raise RuntimeError('Night update mismatch')
+    return changed
 
 
 def main():
@@ -206,6 +273,14 @@ def main():
                                  headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=15) as resp:
         resp.read()
+    now = datetime.datetime.now()
+    # 每次边界后两分钟核对，之后每五分钟重试到早班 08:59，赶在 09:00 结算前。
+    if (now.hour >= 21 or now.hour < 9) and now.minute % 5 == 2:
+        day = (now - datetime.timedelta(hours=9)).date()
+        try:
+            repair_night(cfg, day, now)
+        except Exception as exc:
+            errors.append('Final C night: %s' % type(exc).__name__)
     print('[%s] 已推送 %d 条: %s%s' % (
         datetime.datetime.now().strftime('%F %T'), len(lines),
         ', '.join('%s %s/%s' % (l['name'], l['actual'], l['plan']) for l in lines),

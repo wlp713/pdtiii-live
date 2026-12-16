@@ -1488,7 +1488,7 @@ const DATA_URL = "https://dm111-e8a7d-default-rtdb.firebaseio.com/pdtiii.json";
 const EXTRA_URL = "https://dm111-e8a7d-default-rtdb.firebaseio.com/pdtiii_extra.json";
 function _normKey(n) { return String(n || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 // 合并补充线体: 主源已有的线一律不动, 只补缺。失败完全无影响(最多 6s 超时后跳过)。
-// 仅当主源缺失、已停更或仍为白班时，允许本班三分钟内的 MES 补采值接管。
+// 本班新鲜的 MES 计数已前进时直接采用，不等主源停更三分钟。
 function acceptFinalCLive(row) {
   const sc = shiftOfNow();
   const ts = Date.parse(String(row.sampleAt || "").replace(" ", "T") + "+07:00");
@@ -1501,7 +1501,7 @@ function acceptFinalCLive(row) {
   if (i < 0) state.lines.push(row);
   else {
     const old = state.lines[i];
-    if (old.carryOver || old.stalled || old.status === "STALLED" || /-1$/.test(old.time || "")) state.lines[i] = row;
+    if (row.actual > old.actual || old.carryOver || old.stalled || old.status === "STALLED" || /-1$/.test(old.time || "")) state.lines[i] = row;
   }
 }
 async function mergeExtraLines() {
@@ -5904,7 +5904,7 @@ if (typeof isStalled !== "function" ) {
   location.reload();
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('./sw.js?v=20261216fc3').catch(function () {});
+  navigator.serviceWorker.register('./sw.js?v=20261216fc4').catch(function () {});
 }
 </script>
 <!-- SQDIP module is integrated but intentionally has no visible entry. -->
