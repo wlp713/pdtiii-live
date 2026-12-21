@@ -4,7 +4,7 @@
    ① 看板「未达成原因」模块改读这份数据（renderProblems 开头调 mtgPanel）
    ② 模块右上角 ⛶ → 完整页面 #meeting（不是弹窗；刷新后仍停在本页，返回回看板）
    ③ 会议大屏：一屏放下、不滚动。顶部横条 = 每小时产出（看板 segsOf 同一份分段数据，时间从左到右，进行中时段发光）；
-      下方 = 四条线问题卡一字排开到底（每条只写问题点，左框 = LOSS + 部门；同一问题合并，放不下先缩字到 80%，再折叠成「另 N 条 · X 台」，没填原因的 LOSS 合成一行压卡底）+ 右下角 NG 窄栏（第 157 轮起，原升级问题）。 */
+      下方 = 各线问题卡一字排开到底（每条只写问题点，左框 = LOSS + 部门；同一问题合并，放不下先缩字到 80%，再折叠成「另 N 条 · X 台」，没填原因的 LOSS 合成一行压卡底）。 */
 (function () {
   "use strict";
   var DB = "https://dm111-e8a7d-default-rtdb.firebaseio.com/dm_meeting/";
@@ -20,9 +20,9 @@
     PRO2S: { sub: "PRO2 SHIPPING A–D", area: "PRO2", lines: ["Inspection A", "Inspection B", "Inspection C", "Inspection D"] },
     /* DM 第 167 轮：其他车间，按看板小类分屏（PRO4 Machining 第 183 轮补上）；线名要和 DM hourly.mjs MEET_SCREENS 一致 */
     PRO3: { sub: "PRO3 WELDING A–D", lines: ["Welding A line", "Welding B line", "Welding C line", "Welding D line"] },
-    PRO4C: { sub: "PRO4 C-SHAFT", area: "PRO4", noNg: 1, lines: ["C-Shaft Body A", "C-Shaft Body B", "C-Shaft Body C", "C-Shaft Pin A", "C-Shaft Pin B", "C-Shaft Pin C"] },
-    PRO4F: { sub: "PRO4 FRAME", area: "PRO4", noNg: 1, lines: ["Frame No.1", "Frame No.2", "Frame No.3", "Frame No.4", "Frame No.5"] },
-    PRO4M: { sub: "PRO4 MACHINING", area: "PRO4", noNg: 1, lines: ["Press C-Shaft", "Piston Grinding", "Piston Balljion", "Rod balljion", "Rod Pispin"] },   // DM 第 183 轮
+    PRO4C: { sub: "PRO4 C-SHAFT", area: "PRO4", lines: ["C-Shaft Body A", "C-Shaft Body B", "C-Shaft Body C", "C-Shaft Pin A", "C-Shaft Pin B", "C-Shaft Pin C"] },
+    PRO4F: { sub: "PRO4 FRAME", area: "PRO4", lines: ["Frame No.1", "Frame No.2", "Frame No.3", "Frame No.4", "Frame No.5"] },
+    PRO4M: { sub: "PRO4 MACHINING", area: "PRO4", lines: ["Press C-Shaft", "Piston Grinding", "Piston Balljion", "Rod balljion", "Rod Pispin"] },   // DM 第 183 轮
     PRO5: { sub: "PRO5 HONING", lines: ["Frame Honing FL", "Piston honing FL", "Cylinder Honing"] }
   };
   /* DM 第 171 轮 顶栏两级：先选车间，有小类的（PRO2 / PRO4）旁边再出小类按钮，和看板主页一样 */
@@ -34,15 +34,15 @@
     zh: { title: "DM meeting", back: "看板", scopeWin: "本次检讨", scopeAll: "全班", hourly: "每小时产出", leads: "作业长 · DM 登录",
       probs: "问题点", issues: "升级问题", day: "白班", night: "夜班", loss: "LOSS", unexp: "未说明",
       lgA: "实际", lgP: "计划", lgGap: "欠产", lgOver: "超产", deptT: "LOSS 责任部门",
-      noLoss: "无 LOSS", noIss: "没有未关闭的问题", ngT: "NG", noNg: "本班没有 NG", ngRate: "不良率", moreNg: "另 {n} 类", gapTx: "未填原因", more: "另 {n} 条", moreQ: "{q} 台",
+      noLoss: "无 LOSS", noIss: "没有未关闭的问题", gapTx: "未填原因", more: "另 {n} 条", moreQ: "{q} 台",
       upd: "更新", stale: "检讨会数据超过 5 分钟没更新，请检查网络或 DM 后台", loading: "正在读取…", fail: "读取失败，30 秒后自动重试",
-      open: "待接单", doing: "处理中", verify: "待确认", over: "超时", min: "分钟", hr: "小时", day0: "天", rate: "达成", hrsFmt: "{h} 点", wk: "本周", wkVs: "上周同期", wkLoss: "LOSS 本周 · 上周" },
+      open: "待接单", doing: "处理中", verify: "待确认", over: "超时", min: "分钟", hr: "小时", day0: "天", rate: "达成", hrsFmt: "{h} 点", wk: "本周", wkVs: "上周同期" },
     th: { title: "DM meeting", back: "บอร์ด", scopeWin: "รอบนี้", scopeAll: "ทั้งกะ", hourly: "ยอดผลิตรายชั่วโมง", leads: "หัวหน้าไลน์ · เข้าสู่ระบบ DM",
       probs: "ปัญหา", issues: "ปัญหาที่ยกระดับ", day: "กะเช้า", night: "กะดึก", loss: "LOSS", unexp: "ยังไม่ระบุ",
       lgA: "จริง", lgP: "แผน", lgGap: "ขาด", lgOver: "เกิน", deptT: "LOSS ตามหน่วยงาน",
-      noLoss: "ไม่มี LOSS", noIss: "ไม่มีปัญหาค้าง", ngT: "NG", noNg: "กะนี้ไม่มี NG", ngRate: "อัตราเสีย", moreNg: "อีก {n} ประเภท", gapTx: "ยังไม่ระบุสาเหตุ", more: "อีก {n} รายการ", moreQ: "{q} เครื่อง",
+      noLoss: "ไม่มี LOSS", noIss: "ไม่มีปัญหาค้าง", gapTx: "ยังไม่ระบุสาเหตุ", more: "อีก {n} รายการ", moreQ: "{q} เครื่อง",
       upd: "อัปเดต", stale: "ข้อมูลประชุมไม่อัปเดตเกิน 5 นาที กรุณาตรวจสอบเครือข่ายหรือระบบ DM", loading: "กำลังโหลด…", fail: "โหลดไม่สำเร็จ จะลองใหม่ใน 30 วินาที",
-      open: "รอรับงาน", doing: "กำลังแก้ไข", verify: "รอยืนยัน", over: "เกินเวลา", min: "นาที", hr: "ชม.", day0: "วัน", rate: "สำเร็จ", hrsFmt: "{h} น.", wk: "สัปดาห์นี้", wkVs: "สัปดาห์ก่อน ช่วงเดียวกัน", wkLoss: "LOSS สัปดาห์นี้ · ก่อน" }
+      open: "รอรับงาน", doing: "กำลังแก้ไข", verify: "รอยืนยัน", over: "เกินเวลา", min: "นาที", hr: "ชม.", day0: "วัน", rate: "สำเร็จ", hrsFmt: "{h} น.", wk: "สัปดาห์นี้", wkVs: "สัปดาห์ก่อน ช่วงเดียวกัน" }
   };
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   var st = { lang: ls("mtg_lang") || "th",   /* 2026-11-26 默认泰文（现场看的人多是泰国员工）；点过中文的设备记住选择 */ scope: ls("mtg_scope") || "win", area: areaOfHash() || "PRO2", data: {}, errs: {}, d: null, err: false };
@@ -139,9 +139,9 @@
     var n = rows.length;
     while (n > 0 && box.scrollHeight > box.clientHeight + 1) { n--; box.removeChild(box.children[n]); foot.innerHTML = moreHtml(rows.slice(n)); }
   }
-  function moreTxt(hidden, withQ) {
+  function moreTxt(hidden) {
     var q = hidden.reduce(function (a, r) { return a + (r.q || 0); }, 0);
-    return t("more").replace("{n}", '<b>' + hidden.length + '</b>') + (withQ && q ? " · " + t("moreQ").replace("{q}", '<b>' + neg(q) + '</b>') : "");
+    return t("more").replace("{n}", '<b>' + hidden.length + '</b>') + (q ? " · " + t("moreQ").replace("{q}", '<b>' + neg(q) + '</b>') : "");
   }
 
   /* ---------- 页面 DOM ---------- */
@@ -168,7 +168,6 @@
           '<span><i style="background:var(--green)"></i><span data-mk="lgOver"></span></span></div></div><div class="ms-wrap" id="mtgStrip"></div></section>' +
         '<section class="mtg-box mtg-dept"><div class="mtg-h"><h2 data-mk="deptT"></h2><span class="sp"></span><span class="tot r" id="mtgDeptTot"></span></div><div class="mtg-items md-list" id="mtgDept"></div></section>' +
         '<div class="mtg-cards" id="mtgCards"></div>' +
-        '<section class="mtg-box mi-box"><div class="mw" id="mtgWkL"></div><div class="mtg-h"><h2 data-mk="ngT"></h2><span class="sp"></span><span class="tot r" id="mtgNgTot"></span></div><div class="mtg-items mn-list" id="mtgNg"></div></section>' +
       '</div>';
     document.body.appendChild(el);
     $("mtgFish").addEventListener("close", function () { if (isOpen()) render(); }, true);
@@ -321,7 +320,6 @@
     $("mtgAccess").href = "https://dm111-e8a7d.web.app/#/board/pc/meeting-" + st.area;
     // Keep the open detail snapshot stable while polling. Redraw on close.
     if ($("mtgFish").querySelector("dialog[open]")) return;
-    $("mtg").classList.toggle("no-ng", !!(AREAS[st.area] || {}).noNg);   // 2026-12-03 创始人：PRO4 不要 NG 栏，整排给问题卡
     document.querySelectorAll("#mtg [data-mk]").forEach(function (el) { el.textContent = t(el.getAttribute("data-mk")); });
     document.querySelectorAll("#mtgLang button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === st.lang); });
     document.querySelectorAll("#mtgScope button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === st.scope); });
@@ -352,16 +350,11 @@
     }
     var S = summarize(d, scopeH);
 
-    /* DM 第 148 轮 本周 vs 上周：顶栏 本周达成 ↑↓ 几个点（和上周同一时刻比，悬浮看上周数）；升级问题栏上方 LOSS 最大的 3 个原因 上周 → 本周 */
+    /* DM 第 148 轮 本周 vs 上周：顶栏 本周达成 ↑↓ 几个点（和上周同一时刻比，悬浮看上周数） */
     var wk = d.wk || {}, wkEl = $("mtgWk");
     wkEl.hidden = wk.r == null;
     wkEl.innerHTML = wk.r == null ? "" : t("wk") + ' <b>' + wk.r + '%</b>' + (wk.pr != null && wk.r !== wk.pr ? '<em class="' + (wk.r > wk.pr ? "g" : "r") + '">' + (wk.r > wk.pr ? "▲" : "▼") + Math.abs(wk.r - wk.pr) + '</em>' : "");
     wkEl.title = wk.pr != null ? t("wkVs") + " " + wk.pr + "%" : "";
-    var wtop = arr(wk.top);
-    $("mtgWkL").innerHTML = !wtop.length ? "" : '<div class="mtg-h"><h2>' + t("wkLoss") + '</h2></div>' + wtop.map(function (x) {
-      var dn = (x.c || 0) - (x.p || 0), hasP = x.p != null;   // DM 第 150 轮：上周数据太少时后台不给 p，只写本周数
-      return '<div class="mw-r"><span class="tx">' + esc(nm(x)) + '</span><span class="n">' + (hasP ? n0(x.p) + ' → ' : "") + '<b>' + n0(x.c) + '</b></span><span class="ar ' + (!hasP ? "z" : dn < 0 ? "g" : dn > 0 ? "r" : "z") + '">' + (!hasP ? "" : dn < 0 ? "▼" : dn > 0 ? "▲" : "–") + '</span></div>';
-    }).join("");
 
     var deptName = function (k) { for (var i = 0; i < S.lines.length; i++) if (S.lines[i].depts[k]) return nm(S.lines[i].depts[k].d); return k; };
     /* 横条右侧：LOSS 责任部门排行（本范围，四条线合计；没填原因的单列一行黄色斜纹） */
@@ -376,31 +369,16 @@
       return { q: r.q, html: '<div class="md' + (r.gap ? " gap" : "") + '"><span class="nm"><i style="background:' + bg + '"></i>' + esc(r.nm) + '</span>' +
         '<div class="tr"><span style="width:' + (r.q / dmax * 100).toFixed(1) + '%;background:' + bg + '"></span></div>' +
         '<b>' + neg(r.q) + '</b><em>' + Math.round(r.q / dsum * 100) + '%</em></div>' };
-    }), function (h) { return moreTxt(h, true); });
+    }), moreTxt);
 
     /* 四条线固定 A B C D 从左到右（和横条行序一致） */
     var cards = $("mtgCards"), shown = S.lines.filter(function (s) { return s.l > 0 || s.gap > 0 || s.groups.length; });
     cards.innerHTML = shown.length ? shown.map(function (s) { return cardHtml(s, S); }).join("") : '<section class="mtg-box mc"><div class="mtg-clear">' + ICON_OK + t("noLoss") + '</div></section>';
     shown.forEach(function (s) {
       var box = cards.querySelector('.mtg-items[data-k="' + s.key + '"]');
-      if (box) fitList(box, s.groups.map(function (g) { return probRow(g, S); }), function (h) { return moreTxt(h, true); });
+      if (box) fitList(box, s.groups.map(function (g) { return probRow(g, S); }), moreTxt);
     });
 
-    /* DM 第 157 轮 右下角改成 NG（原来是升级问题）：按线（固定线序）本班 NG 数 + 不良率 + 各类型数量；没有 NG 的线隐藏。
-       类型一个一块、块内不换行，最多 4 类，其余合成「另 N 类」；放不下照常先缩字再折叠 */
-    var ngBy = {}; arr(d.ng).forEach(function (x) { ngBy[x.line] = x; });
-    var ngs = S.lines.map(function (s) { return ngBy[s.key] ? { s: s, x: ngBy[s.key] } : null; }).filter(Boolean);
-    var ngTot = ngs.reduce(function (a, r) { return a + (r.x.q || 0); }, 0);
-    $("mtgNgTot").innerHTML = ngTot ? "<b>" + n0(ngTot) + "</b>" : "";
-    var nbox = $("mtgNg");
-    if (!ngs.length) nbox.innerHTML = '<div class="mtg-empty">' + ICON_OK + t("noNg") + '</div>';
-    else fitList(nbox, ngs.map(function (r) {
-      var its = arr(r.x.items), top = its.slice(0, 4), rest = its.slice(4);
-      return { q: r.x.q, html: '<div class="mn"><div class="mn-h"><span class="nm">' + esc(short(r.s.name)) + '</span>' +
-        (r.x.rate != null ? '<span class="rt">' + t("ngRate") + ' <b>' + r.x.rate + '%</b></span>' : '<span></span>') + '<b class="q">' + n0(r.x.q) + '</b></div>' +
-        '<div class="mn-t">' + top.map(function (i) { return '<span><em>' + esc(nm(i) || i.zh) + '</em><b>' + n0(i.q) + '</b></span>'; }).join("") +
-        (rest.length ? '<span class="mo"><em>' + t("moreNg").replace("{n}", rest.length) + '</em><b>' + n0(rest.reduce(function (a, i) { return a + (i.q || 0); }, 0)) + '</b></span>' : "") + '</div></div>' };
-    }), function (h) { return moreTxt(h, false); });
     document.documentElement.lang = st.lang === "th" ? "th" : document.documentElement.lang;
   }
 
